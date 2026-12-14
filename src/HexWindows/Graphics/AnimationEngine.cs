@@ -21,7 +21,7 @@ internal sealed class AnimationEngine : IDisposable
 
     public AnimationEngine()
     {
-        _thread = new Thread(Run) { IsBackground = true, Name = "HexWindows.Render" };
+        _thread = new Thread(Run) { IsBackground = true, Name = "HexWindows.Render", Priority = ThreadPriority.Highest };
         _thread.SetApartmentState(ApartmentState.STA);
         _thread.Start();
     }

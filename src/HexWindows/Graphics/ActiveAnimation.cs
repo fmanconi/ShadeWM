@@ -52,8 +52,8 @@ internal struct ShaderParams
 /// <summary>Un'animazione in corso: un overlay, una swap chain di composizione, una texture con la foto della finestra.</summary>
 internal sealed class ActiveAnimation : IDisposable
 {
-    /// <summary>Margine attorno alla finestra dove possono scivolare le bande del Glitch e l'alone degli esagoni.</summary>
-    private const int Pad = 72;
+    /// <summary>Margine attorno alla finestra per l'alone degli esagoni e le bande del Glitch.</summary>
+    private const int Pad = 24;
     /// <summary>Fotogrammi in più a fine apertura, per dare a Windows il tempo di mostrare la finestra vera prima di togliere l'overlay.</summary>
     private const int HoldFramesOpen = 10;
     /// <summary>A fine chiusura/minimizzazione l'overlay è già trasparente: basta un fotogramma.</summary>

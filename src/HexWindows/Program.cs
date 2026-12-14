@@ -23,6 +23,13 @@ internal static class Program
         using var mutex = new Mutex(true, @"Local\HexWindows.SingleInstance", out bool first);
         if (!first) return; // una sola copia nella tray
 
+        try
+        {
+            System.Diagnostics.Process.GetCurrentProcess().PriorityClass = System.Diagnostics.ProcessPriorityClass.AboveNormal;
+            Thread.CurrentThread.Priority = ThreadPriority.Highest;
+        }
+        catch { }
+
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
