@@ -1,0 +1,267 @@
+using System.Numerics;
+using System.Runtime.InteropServices;
+using HexWindows.Native;
+using HexWindows.Windowing;
+using Vortice.Direct3D;
+using Vortice.Direct3D11;
+using Vortice.DirectComposition;
+using Vortice.DXGI;
+using Vortice.Mathematics;
+
+namespace HexWindows.Graphics;
+
+internal enum TransitionKind { Close, Minimize, Open }
+
+/// <summary>Cosa animare e come. <see cref="Cleanup"/> gira sempre, anche se l'animazione fallisce.</summary>
+internal sealed class AnimationRequest
+{
+    public required Snapshot Snapshot { get; init; }
+    /// <summary>Finestra precedente da mostrare dietro gli esagoni emergenti (SwitchReveal).</summary>
+    public Snapshot? BackgroundSnapshot { get; init; }
+    public required TransitionKind Kind { get; init; }
+    public required int DurationMs { get; init; }
+    public required string Effect { get; init; }
+    public Vector3 GlowColor { get; init; } = new(0.18f, 0.86f, 1.0f);
+    public float HexScale { get; init; } = 14f;
+    public float WaveMix { get; init; } = 1.0f;
+    /// <summary>UV 0..1 dentro la finestra da cui parte l'onda.</summary>
+    public Vector2 ClickOrigin { get; init; } = new(0.5f, 0.96f);
+    public Action? Cleanup { get; init; }
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct ShaderParams
+{
+    public Vector2 OverlaySize;
+    public Vector2 WindowOrigin;
+    public Vector2 WindowSize;
+    public float Progress;
+    public float Time;
+    public float CornerRadius;
+    public float EdgeWidth;
+    public float FlameReach;
+    public float Seed;
+    // --- usati da Hexagon (stesso ordine e allineamento del cbuffer Params: 80 byte) ---
+    public Vector3 GlowColor;   // offset 48
+    public float HexScale;      // 60
+    public Vector2 ClickOrigin; // 64
+    public float WaveMix;       // 72
+    public float Pad0;          // 76
+}
+
+/// <summary>Un'animazione in corso: un overlay, una swap chain di composizione, una texture con la foto della finestra.</summary>
+internal sealed class ActiveAnimation : IDisposable
+{
+    /// <summary>Margine attorno alla finestra dove possono scivolare le bande del Glitch e l'alone degli esagoni.</summary>
+    private const int Pad = 72;
+    /// <summary>Fotogrammi in più a fine apertura, per dare a Windows il tempo di mostrare la finestra vera prima di togliere l'overlay.</summary>
+    private const int HoldFramesOpen = 7;
+    /// <summary>A fine chiusura/minimizzazione l'overlay è già trasparente: basta un fotogramma.</summary>
+    private const int HoldFramesOther = 1;
+    /// <summary>Progresso del primo fotogramma in chiusura/minimizzazione (0 = finestra intatta, nessun lampo).</summary>
+    private const float StartProgress = 0.00f;
+
+    private readonly GpuContext _gpu;
+    private readonly AnimationRequest _req;
+    private readonly OverlayWindow _window;
+    private readonly IDXGISwapChain1 _swapChain;
+    private readonly IDCompositionTarget _target = null!;
+    private readonly IDCompositionVisual _visual;
+    private readonly ID3D11Texture2D _photo;
+    private readonly ID3D11ShaderResourceView _photoView;
+    private readonly ID3D11Texture2D? _bgPhoto;
+    private readonly ID3D11ShaderResourceView? _bgView;
+    private readonly ID3D11RenderTargetView _rtv;
+    private readonly ID3D11Buffer _constants;
+    private readonly ID3D11PixelShader _pixelShader;
+    private readonly uint _width, _height;
+    private readonly float _seed;
+    private readonly long _startTick = Environment.TickCount64;
+    private int _holdLeft = -1;
+    private bool _disposed;
+
+    public bool Finished { get; private set; }
+
+    public IntPtr Hwnd => _req.Snapshot.Hwnd;
+
+    public ActiveAnimation(GpuContext gpu, AnimationRequest req)
+    {
+        _gpu = gpu;
+        _req = req;
+        var snap = req.Snapshot;
+        _width = (uint)(snap.Width + Pad * 2);
+        _height = (uint)(snap.Height + Pad * 2);
+        _seed = Random.Shared.NextSingle() * 50f;
+
+        _window = new OverlayWindow(snap.Bounds.Left - Pad, snap.Bounds.Top - Pad, (int)_width, (int)_height);
+
+        _swapChain = gpu.Factory.CreateSwapChainForComposition(gpu.Device, new SwapChainDescription1
+        {
+            Width = _width,
+            Height = _height,
+            Format = Format.B8G8R8A8_UNorm,
+            Stereo = false,
+            SampleDescription = new SampleDescription(1, 0),
+            BufferUsage = Usage.RenderTargetOutput,
+            BufferCount = 2,
+            Scaling = Scaling.Stretch,
+            SwapEffect = SwapEffect.FlipSequential,
+            AlphaMode = Vortice.DXGI.AlphaMode.Premultiplied,
+        });
+
+        _visual = gpu.CompDevice.CreateVisual();
+        _visual.SetContent(_swapChain);
+        gpu.CompDevice.CreateTargetForHwnd(_window.Handle, true, out _target!);
+        _target.SetRoot(_visual);
+        gpu.CompDevice.Commit();
+
+        using (var back = _swapChain.GetBuffer<ID3D11Texture2D>(0))
+            _rtv = gpu.Device.CreateRenderTargetView(back);
+
+        var texDesc = new Texture2DDescription
+        {
+            Width = (uint)snap.Width,
+            Height = (uint)snap.Height,
+            MipLevels = 1,
+            ArraySize = 1,
+            Format = Format.B8G8R8A8_UNorm,
+            SampleDescription = new SampleDescription(1, 0),
+            Usage = ResourceUsage.Immutable,
+            BindFlags = BindFlags.ShaderResource,
+        };
+        var handle = GCHandle.Alloc(snap.Pixels, GCHandleType.Pinned);
+        try
+        {
+            _photo = gpu.Device.CreateTexture2D(texDesc,
+                new[] { new SubresourceData(handle.AddrOfPinnedObject(), (uint)(snap.Width * 4)) });
+        }
+        finally { handle.Free(); }
+        _photoView = gpu.Device.CreateShaderResourceView(_photo);
+
+        if (req.BackgroundSnapshot is { } bg)
+        {
+            var bgDesc = new Texture2DDescription
+            {
+                Width = (uint)bg.Width,
+                Height = (uint)bg.Height,
+                MipLevels = 1,
+                ArraySize = 1,
+                Format = Format.B8G8R8A8_UNorm,
+                SampleDescription = new SampleDescription(1, 0),
+                Usage = ResourceUsage.Immutable,
+                BindFlags = BindFlags.ShaderResource,
+            };
+            var bgHandle = GCHandle.Alloc(bg.Pixels, GCHandleType.Pinned);
+            try
+            {
+                _bgPhoto = gpu.Device.CreateTexture2D(bgDesc,
+                    new[] { new SubresourceData(bgHandle.AddrOfPinnedObject(), (uint)(bg.Width * 4)) });
+            }
+            finally { bgHandle.Free(); }
+            _bgView = gpu.Device.CreateShaderResourceView(_bgPhoto);
+        }
+
+        _constants = gpu.Device.CreateBuffer(new BufferDescription(
+            (uint)Marshal.SizeOf<ShaderParams>(), BindFlags.ConstantBuffer, ResourceUsage.Default));
+        _pixelShader = gpu.GetPixelShader(req.Effect);
+
+        // primo fotogramma prima di mostrare l'overlay: in chiusura/minimizzazione parte da 0 (identico alla finestra),
+        // in apertura parte da 0.86 così i primi esagoni verdi emergono subito senza fotogrammi vuoti
+        RenderFrame(_req.Kind == TransitionKind.Open ? 0.86f : StartProgress, 0f);
+        _window.Show();
+        gpu.CompDevice.Commit();
+    }
+
+    /// <summary>Un fotogramma. Restituisce false quando l'animazione è finita e si può eliminare.</summary>
+    public bool Step()
+    {
+        if (_disposed) return false;
+        float elapsed = (Environment.TickCount64 - _startTick) / 1000f;
+        float t = Math.Clamp(elapsed * 1000f / Math.Max(_req.DurationMs, 50), 0f, 1f);
+        float progress;
+        if (_req.Kind == TransitionKind.Open)
+        {
+            float eased = t * t * (3f - 2f * t) * 0.7f + t * 0.3f;
+            progress = 0.86f * (1f - eased);
+        }
+        else
+            progress = t * t * (3f - 2f * t) * 0.65f + t * 0.35f; // partenza morbida da 0 senza scatto iniziale
+
+        bool open = _req.Kind == TransitionKind.Open;
+        // durante l'hold dell'apertura l'overlay resta la finestra solida e identica, mentre quella vera si ridisegna sotto
+        if (_holdLeft >= 0 && open) progress = 0f;
+        RenderFrame(progress, elapsed);
+
+        if (t >= 1f)
+        {
+            if (_holdLeft < 0)
+            {
+                _holdLeft = open ? HoldFramesOpen : HoldFramesOther;
+                SafeCleanup(); // per l'apertura: qui la finestra vera torna visibile sotto l'overlay
+            }
+            if (_holdLeft-- <= 0) { Finished = true; return false; }
+        }
+        return true;
+    }
+
+    private void RenderFrame(float progress, float time)
+    {
+        var snap = _req.Snapshot;
+        var p = new ShaderParams
+        {
+            OverlaySize = new Vector2(_width, _height),
+            WindowOrigin = new Vector2(Pad, Pad),
+            WindowSize = new Vector2(snap.Width, snap.Height),
+            Progress = progress,
+            Time = time,
+            CornerRadius = snap.CornerRadius,
+            EdgeWidth = 0.10f,
+            FlameReach = Pad,
+            Seed = _seed,
+            GlowColor = _req.GlowColor,
+            HexScale = _req.HexScale,
+            ClickOrigin = _req.ClickOrigin,
+            WaveMix = _req.WaveMix,
+        };
+
+        var ctx = _gpu.Context;
+        ctx.UpdateSubresource(in p, _constants);
+        ctx.OMSetRenderTargets(_rtv);
+        ctx.ClearRenderTargetView(_rtv, new Color4(0f, 0f, 0f, 0f));
+        ctx.RSSetViewport(0, 0, _width, _height);
+        ctx.IASetPrimitiveTopology(PrimitiveTopology.TriangleList);
+        ctx.IASetInputLayout(null);
+        ctx.VSSetShader(_gpu.VertexShader);
+        ctx.PSSetShader(_pixelShader);
+        ctx.PSSetConstantBuffer(0, _constants);
+        ctx.PSSetShaderResource(0, _photoView);
+        ctx.PSSetShaderResource(1, _bgView!);
+        ctx.PSSetSampler(0, _gpu.Sampler);
+        ctx.Draw(3, 0);
+        _swapChain.Present(0, PresentFlags.None);
+    }
+
+    private void SafeCleanup()
+    {
+        try { _req.Cleanup?.Invoke(); }
+        catch (Exception ex) { Config.Log.Error("Cleanup dell'animazione fallito", ex); }
+    }
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        if (_holdLeft < 0) SafeCleanup(); // animazione interrotta: la finestra non deve restare nascosta
+        _gpu.Context.OMSetRenderTargets(0, Array.Empty<ID3D11RenderTargetView>());
+        _target.Dispose();
+        _visual.Dispose();
+        _bgView?.Dispose();
+        _bgPhoto?.Dispose();
+        _photoView.Dispose();
+        _photo.Dispose();
+        _rtv.Dispose();
+        _constants.Dispose();
+        _swapChain.Dispose();
+        _window.Dispose();
+    }
+}

@@ -1,0 +1,25 @@
+# build
+bin/
+obj/
+publish/
+*.user
+.vs/
+
+# segreti (non servono qui, ma la regola del disco D: vuole che ci siano prima del primo commit)
+.env
+keys/
+private/
+segreti/
+.venv/
+node_modules/
+
+# artefatti
+*.db
+*.apk
+_test/
+
+# note interne di sviluppo locale
+CLAUDE.md
+PIANO.md
+_scarti/
+.env.example
