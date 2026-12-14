@@ -23,8 +23,9 @@ cbuffer Params : register(b0)
     float  _pad0;
 };
 
-Texture2D    tex  : register(t0);
-SamplerState samp : register(s0);
+Texture2D    tex   : register(t0);
+Texture2D    bgTex : register(t1);
+SamplerState samp  : register(s0);
 
 struct VSOut { float4 pos : SV_Position; float2 uv : TEXCOORD0; };
 
@@ -126,6 +127,14 @@ float4 PSMain(VSOut i) : SV_Target
                * step(abs(rel.x), center.x * sx);
     rgb += float3(0.55, 0.85, 1.0) * halo * 0.6 * (1.0 - a);
     a = saturate(a + halo * 0.6 * (1.0 - a));
+
+    if (dot(glowColor, glowColor) < 0.01)
+    {
+        float2 uvc = saturate(p - windowOrigin) / max(windowSize, 1.0);
+        float4 bg = bgTex.SampleLevel(samp, saturate((p - windowOrigin) / windowSize), 0);
+        rgb += bg.rgb * bg.a * (1.0 - a);
+        a = saturate(a + bg.a * (1.0 - a));
+    }
 
     return saturate(float4(rgb, a));
 }

@@ -11,7 +11,7 @@ internal sealed class SettingsForm : Form
     private readonly Action _onChanged;
 
     private CheckBox _chkOpen = null!, _chkMin = null!, _chkClose = null!, _chkSwitch = null!;
-    private ComboBox _cbOpen = null!, _cbMin = null!, _cbClose = null!, _cbSwitch = null!;
+    private ComboBox _cbTheme = null!, _cbOpen = null!, _cbMin = null!, _cbClose = null!, _cbSwitch = null!;
     private ComboBox _cbPalette = null!, _cbAccess = null!;
     private Button _colOpen = null!, _colMin = null!, _colClose = null!;
     private TrackBar _trkScale = null!, _trkDuration = null!;
@@ -69,13 +69,27 @@ internal sealed class SettingsForm : Form
         y += 60;
 
         // ---- Card 1: Transizioni per evento ----
-        var cardTrans = MakeCard("Transizioni per evento", 20, y, 520, 168);
+        var cardTrans = MakeCard("Transizioni per evento", 20, y, 520, 200);
         Controls.Add(cardTrans);
-        (_chkOpen, _cbOpen)     = AddEventRow(cardTrans, 34,  "Apertura finestra",       () => _onTest(TransitionKind.Open));
-        (_chkMin, _cbMin)       = AddEventRow(cardTrans, 66,  "Minimizzazione",          () => _onTest(TransitionKind.Minimize));
-        (_chkClose, _cbClose)   = AddEventRow(cardTrans, 98,  "Chiusura completa",       () => _onTest(TransitionKind.Close));
-        (_chkSwitch, _cbSwitch) = AddEventRow(cardTrans, 130, "Cambio finestra (sotto)", null);
-        y += 180;
+        cardTrans.Controls.Add(MakeLabel("Tema globale:", 14, 38));
+        _cbTheme = MakeCombo(195, 34, 220);
+        foreach (var e in ColorPalettes.Effects) _cbTheme.Items.Add(new Item(e, ColorPalettes.EffectLabel(e)));
+        _cbTheme.Items.Add(new Item("Mixed", "Misto (personalizzato)"));
+        _cbTheme.SelectedIndexChanged += (_, _) =>
+        {
+            if (_loading || _cbTheme.SelectedItem is not Item it || it.Id == "Mixed") return;
+            _settings.ApplyTheme(it.Id);
+            _settings.Save();
+            LoadFromSettings();
+            _onChanged();
+        };
+        cardTrans.Controls.Add(_cbTheme);
+        (_chkOpen, _cbOpen)     = AddEventRow(cardTrans, 66,  "Apertura finestra",       () => _onTest(TransitionKind.Open));
+        (_chkMin, _cbMin)       = AddEventRow(cardTrans, 98,  "Minimizzazione",          () => _onTest(TransitionKind.Minimize));
+        (_chkClose, _cbClose)   = AddEventRow(cardTrans, 130, "Chiusura completa",       () => _onTest(TransitionKind.Close));
+        (_chkSwitch, _cbSwitch) = AddEventRow(cardTrans, 162, "Cambio finestra (sotto)", null);
+        y += 212;
+        ClientSize = new Size(560, 597);
 
         // ---- Card 2: Palette & Accessibilità ----
         var cardColor = MakeCard("Palette & Accessibilità", 20, y, 520, 142);
@@ -256,6 +270,9 @@ internal sealed class SettingsForm : Form
         if (_cbMin.SelectedItem is Item m) _settings.MinimizeEffect = m.Id;
         if (_cbClose.SelectedItem is Item c) _settings.CloseEffect = c.Id;
         if (_cbSwitch.SelectedItem is Item s) _settings.SwitchEffect = s.Id;
+        _loading = true;
+        SelectCombo(_cbTheme, _settings.ActiveTheme());
+        _loading = false;
         _settings.Save();
         _onChanged();
     }
@@ -277,6 +294,7 @@ internal sealed class SettingsForm : Form
         _chkClose.Checked = _settings.EnableClose;
         _chkSwitch.Checked = _settings.EnableSwitchReveal;
 
+        SelectCombo(_cbTheme, _settings.ActiveTheme());
         SelectCombo(_cbOpen, _settings.OpenEffect);
         SelectCombo(_cbMin, _settings.MinimizeEffect);
         SelectCombo(_cbClose, _settings.CloseEffect);

@@ -74,10 +74,8 @@ internal sealed class TrayApp : ApplicationContext
             () => _settings.Accessibility, v => _settings.Accessibility = v));
         menu.Items.Add(new ToolStripSeparator());
 
-        menu.Items.Add(Choice("Effetto chiusura", ColorPalettes.Effects.Select(e => (ColorPalettes.EffectLabel(e), e)).ToArray(),
-            () => _settings.CloseEffect, v => _settings.CloseEffect = v));
-        menu.Items.Add(Choice("Effetto minimizzazione", ColorPalettes.Effects.Select(e => (ColorPalettes.EffectLabel(e), e)).ToArray(),
-            () => _settings.MinimizeEffect, v => _settings.MinimizeEffect = v));
+        menu.Items.Add(Choice("Tema transizioni", ColorPalettes.Effects.Select(e => (ColorPalettes.EffectLabel(e), e)).ToArray(),
+            () => _settings.ActiveTheme(), v => _settings.ApplyTheme(v)));
         menu.Items.Add(new ToolStripSeparator());
 
         var duration = new ToolStripMenuItem("Durata");

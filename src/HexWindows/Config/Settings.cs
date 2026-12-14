@@ -26,6 +26,20 @@ internal sealed class Settings
     /// <summary>Effetto al cambio finestra (scoperta neutra).</summary>
     public string SwitchEffect { get; set; } = "Hexagon";
 
+    public string ActiveTheme()
+        => string.Equals(OpenEffect, MinimizeEffect, StringComparison.OrdinalIgnoreCase)
+           && string.Equals(MinimizeEffect, CloseEffect, StringComparison.OrdinalIgnoreCase)
+           && string.Equals(CloseEffect, SwitchEffect, StringComparison.OrdinalIgnoreCase)
+            ? CloseEffect : "Mixed";
+
+    public void ApplyTheme(string effect)
+    {
+        OpenEffect = effect;
+        MinimizeEffect = effect;
+        CloseEffect = effect;
+        SwitchEffect = effect;
+    }
+
     /// <summary>Preset palette attivo ("Standard", "OrbitaB", "Monochrome", "Cyberpunk", "WarmAmber", "Custom").</summary>
     public string PaletteId { get; set; } = "Standard";
 
