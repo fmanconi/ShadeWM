@@ -27,6 +27,8 @@ internal sealed class AnimationRequest
     /// <summary>UV 0..1 dentro la finestra da cui parte l'onda.</summary>
     public Vector2 ClickOrigin { get; init; } = new(0.5f, 0.96f);
     public Action? Cleanup { get; init; }
+    /// <summary>SwitchReveal: ha priorità minima, non deve mai interrompere un'Open/Minimize/Close sulla stessa finestra.</summary>
+    public bool IsReveal { get; init; }
 }
 
 [StructLayout(LayoutKind.Sequential)]
@@ -54,10 +56,10 @@ internal sealed class ActiveAnimation : IDisposable
 {
     /// <summary>Margine attorno alla finestra per l'alone degli esagoni e le bande del Glitch.</summary>
     private const int Pad = 24;
-    /// <summary>Fotogrammi in più a fine apertura, per dare a Windows il tempo di mostrare la finestra vera prima di togliere l'overlay.</summary>
-    private const int HoldFramesOpen = 10;
+    /// <summary>Tempo in più a fine apertura, per dare a Windows il tempo di mostrare la finestra vera prima di togliere l'overlay.</summary>
+    private const long HoldMsOpen = 100;
     /// <summary>A fine chiusura/minimizzazione l'overlay è già trasparente: basta un fotogramma.</summary>
-    private const int HoldFramesOther = 1;
+    private const long HoldMsOther = 0;
     /// <summary>Progresso del primo fotogramma in chiusura/minimizzazione (0 = finestra intatta, nessun lampo).</summary>
     private const float StartProgress = 0.00f;
 
@@ -76,13 +78,16 @@ internal sealed class ActiveAnimation : IDisposable
     private readonly ID3D11PixelShader _pixelShader;
     private readonly uint _width, _height;
     private readonly float _seed;
-    private readonly long _startTick = Environment.TickCount64;
-    private int _holdLeft = -1;
+    /// <summary>Parte DOPO la creazione di finestra, swap chain e texture e dopo il primo Present: il frame 0 è davvero t = 0.</summary>
+    private long _startTick;
+    private long _holdEndTick = -1;
+    private int _cleanupDone;
     private bool _disposed;
 
     public bool Finished { get; private set; }
 
     public IntPtr Hwnd => _req.Snapshot.Hwnd;
+    public bool IsReveal => _req.IsReveal;
 
     public ActiveAnimation(GpuContext gpu, AnimationRequest req)
     {
@@ -166,10 +171,12 @@ internal sealed class ActiveAnimation : IDisposable
         _pixelShader = gpu.GetPixelShader(req.Effect);
 
         // primo fotogramma prima di mostrare l'overlay: in chiusura/minimizzazione parte da 0 (identico alla finestra),
-        // in apertura parte da 0.86 così i primi esagoni verdi emergono subito senza fotogrammi vuoti
-        RenderFrame(_req.Kind == TransitionKind.Open ? 0.86f : StartProgress, 0f);
+        // in apertura parte da 1.0 (tutto trasparente) e la curva morbida fa emergere i primi esagoni da 0% di opacità
+        RenderFrame(_req.Kind == TransitionKind.Open ? 1.0f : StartProgress, 0f);
         _window.Show();
         gpu.CompDevice.Commit();
+        NativeMethods.DwmFlush();
+        _startTick = Environment.TickCount64;
     }
 
     /// <summary>Un fotogramma. Restituisce false quando l'animazione è finita e si può eliminare.</summary>
@@ -182,24 +189,26 @@ internal sealed class ActiveAnimation : IDisposable
         if (_req.Kind == TransitionKind.Open)
         {
             float eased = t * t * (3f - 2f * t) * 0.7f + t * 0.3f;
-            progress = 0.86f * (1f - eased);
+            progress = 1f - eased;
         }
         else
             progress = t * t * (3f - 2f * t) * 0.65f + t * 0.35f; // partenza morbida da 0 senza scatto iniziale
 
         bool open = _req.Kind == TransitionKind.Open;
+        bool holding = _holdEndTick >= 0;
         // durante l'hold dell'apertura l'overlay resta la finestra solida e identica, mentre quella vera si ridisegna sotto
-        if (_holdLeft >= 0 && open) progress = 0f;
+        if (holding && open) progress = 0f;
         RenderFrame(progress, elapsed);
 
         if (t >= 1f)
         {
-            if (_holdLeft < 0)
+            long now = Environment.TickCount64;
+            if (!holding)
             {
-                _holdLeft = open ? HoldFramesOpen : HoldFramesOther;
-                SafeCleanup(); // per l'apertura: qui la finestra vera torna visibile sotto l'overlay
+                _holdEndTick = now + (open ? HoldMsOpen : HoldMsOther);
+                SafeCleanup(); // per l'apertura: qui la finestra vera torna visibile sotto l'overlay (in background)
             }
-            if (_holdLeft-- <= 0) { Finished = true; return false; }
+            else if (now >= _holdEndTick) { Finished = true; return false; }
         }
         return true;
     }
@@ -241,17 +250,25 @@ internal sealed class ActiveAnimation : IDisposable
         _swapChain.Present(0, PresentFlags.None);
     }
 
-    private void SafeCleanup()
+    /// <summary>Idempotente. Di default gira su un thread del pool: RedrawWindow sincrono su finestre pesanti non blocca il render.</summary>
+    private void SafeCleanup(bool sync = false)
     {
-        try { _req.Cleanup?.Invoke(); }
-        catch (Exception ex) { Config.Log.Error("Cleanup dell'animazione fallito", ex); }
+        if (Interlocked.Exchange(ref _cleanupDone, 1) != 0) return;
+        var cleanup = _req.Cleanup;
+        if (cleanup == null) return;
+        void Run()
+        {
+            try { cleanup(); }
+            catch (Exception ex) { Config.Log.Error("Cleanup dell'animazione fallito", ex); }
+        }
+        if (sync) Run(); else Task.Run(Run);
     }
 
     public void Dispose()
     {
         if (_disposed) return;
         _disposed = true;
-        if (_holdLeft < 0) SafeCleanup(); // animazione interrotta: la finestra non deve restare nascosta
+        SafeCleanup(sync: true); // animazione interrotta: la finestra non deve restare nascosta (no-op se già lanciato)
         _gpu.Context.OMSetRenderTargets(0, Array.Empty<ID3D11RenderTargetView>());
         _target.Dispose();
         _visual.Dispose();

@@ -5,13 +5,11 @@ using HexWindows.Native;
 namespace HexWindows.Graphics;
 
 /// <summary>
-/// Thread di rendering. Non fa niente (e non tiene la GPU) finché non arriva un'animazione; dopo dieci minuti di quiete
-/// libera device e shader. Il passo dei fotogrammi lo dà DwmFlush, cioè il ritmo dello schermo.
+/// Thread di rendering. A riposo dorme; device e shader (tutti e 4) restano pronti dall'avvio.
+/// Il passo dei fotogrammi lo dà DwmFlush, cioè il ritmo dello schermo.
 /// </summary>
 internal sealed class AnimationEngine : IDisposable
 {
-    private static readonly TimeSpan IdleRelease = TimeSpan.FromMinutes(10);
-
     private readonly ConcurrentQueue<AnimationRequest> _queue = new();
     private readonly AutoResetEvent _wake = new(false);
     private readonly Thread _thread;
@@ -40,8 +38,7 @@ internal sealed class AnimationEngine : IDisposable
         try
         {
             _gpu = new GpuContext();
-            _gpu.GetPixelShader("Hexagon");
-            _gpu.GetPixelShader("Glitch");
+            foreach (var effect in ColorPalettes.Effects) _gpu.GetPixelShader(effect);
         }
         catch (Exception ex) { Log.Error("Pre-inizializzazione GPU fallita", ex); }
 
@@ -51,12 +48,8 @@ internal sealed class AnimationEngine : IDisposable
 
             if (_active.Count == 0)
             {
-                if (!_wake.WaitOne(IdleRelease) && _gpu != null)
-                {
-                    _gpu.Dispose();
-                    _gpu = null;
-                    Log.Info("GPU liberata (nessuna animazione da 10 minuti)");
-                }
+                // device e shader restano vivi: un device senza swap chain non usa GPU e evita stalli al risveglio
+                _wake.WaitOne();
                 continue;
             }
 
@@ -86,6 +79,12 @@ internal sealed class AnimationEngine : IDisposable
         try
         {
             _gpu ??= new GpuContext();
+            // un SwitchReveal non uccide mai un'animazione vera in corso sulla stessa finestra: si scarta
+            if (req.IsReveal && _active.Any(a => a.Hwnd == req.Snapshot.Hwnd && !a.IsReveal))
+            {
+                try { req.Cleanup?.Invoke(); } catch { }
+                return;
+            }
             // una sola animazione per finestra: la vecchia si chiude subito (Dispose esegue il suo Cleanup)
             for (int i = _active.Count - 1; i >= 0; i--)
             {

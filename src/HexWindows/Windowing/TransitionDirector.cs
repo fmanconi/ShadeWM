@@ -21,6 +21,8 @@ internal sealed class TransitionDirector : IDisposable
     private readonly Dictionary<(IntPtr Hwnd, TransitionKind Kind), long> _recent = new();
     private readonly CancellationTokenSource _cts = new();
     private readonly Thread _thread;
+    /// <summary>Finestre minimizzate (o appena ripristinate): il loro Foreground è un ripristino, non uno SwitchReveal.</summary>
+    private readonly ConcurrentDictionary<IntPtr, byte> _minimized = new();
     private long _lastRefresh;
     private IntPtr _prevForeground;
 
@@ -35,6 +37,15 @@ internal sealed class TransitionDirector : IDisposable
     /// <summary>Chiamato dal thread dell'interfaccia: deve essere istantaneo.</summary>
     public void Post(WinEventKind kind, IntPtr hwnd)
     {
+        // stato "minimizzata": aggiornato prima di ogni scarto, dal thread UI (ConcurrentDictionary)
+        if (kind == WinEventKind.MinimizeStart) _minimized[hwnd] = 0;
+        else if (kind == WinEventKind.Destroy) _minimized.TryRemove(hwnd, out _);
+        else if (kind == WinEventKind.MinimizeEnd)
+        {
+            // il Foreground del ripristino può arrivare un attimo dopo MinimizeEnd: si toglie con un piccolo ritardo
+            _ = Task.Delay(750).ContinueWith(t => _minimized.TryRemove(hwnd, out byte unused));
+        }
+
         // le finestre di cui non abbiamo foto non hanno una chiusura da animare: si scartano subito
         if (kind is WinEventKind.Destroy or WinEventKind.Hide && !_cache.Contains(hwnd)) return;
 
@@ -259,6 +270,7 @@ internal sealed class TransitionDirector : IDisposable
             _prevForeground = hwnd;
 
         if (_settings.EnableSwitchReveal && prev != IntPtr.Zero && prev != hwnd
+            && !_minimized.ContainsKey(hwnd) // ripristino da minimizzata: ci pensa Open, niente SwitchReveal
             && _cache.Contains(hwnd) // solo se stiamo passando a una finestra già esistente (non una appena aperta!)
             && NativeMethods.IsWindow(prev) && NativeMethods.IsWindowVisible(prev) && !NativeMethods.IsIconic(prev)
             && !WasRecentlyAnimated(prev, TransitionKind.Close) && !WasRecentlyAnimated(prev, TransitionKind.Minimize)
@@ -291,6 +303,7 @@ internal sealed class TransitionDirector : IDisposable
                         WaveMix = _settings.EffectiveWaveMix(),
                         ClickOrigin = new Vector2(-0.5f, 0.5f), // parte dal centro e si espande verso i bordi
                         Cleanup = null,
+                        IsReveal = true,
                     });
                 }
                 if (newSnap != null) _cache.Put(newSnap);
