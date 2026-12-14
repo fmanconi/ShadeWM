@@ -214,11 +214,11 @@ internal sealed class TransitionDirector : IDisposable
     {
         Snapshot = snap,
         Kind = kind,
-        DurationMs = _settings.DurationMs,
+        DurationMs = _settings.EffectiveDurationMs(),
         Effect = _settings.EffectFor(kind),
         GlowColor = _settings.GlowColorFor(kind),
         HexScale = Math.Clamp(_settings.HexScale, 4f, 60f),
-        WaveMix = Math.Clamp(_settings.WaveMix, 0f, 1f),
+        WaveMix = _settings.EffectiveWaveMix(),
         ClickOrigin = originOverride ?? OriginFor(snap, kind),
         Cleanup = cleanup,
     };
@@ -283,11 +283,11 @@ internal sealed class TransitionDirector : IDisposable
                         Snapshot = croppedNew,
                         BackgroundSnapshot = croppedPrev,
                         Kind = TransitionKind.Open,
-                        DurationMs = Math.Min(_settings.DurationMs, 380),
-                        Effect = "Hexagon",
+                        DurationMs = Math.Min(_settings.EffectiveDurationMs(), 380),
+                        Effect = _settings.SwitchEffect,
                         GlowColor = Vector3.Zero, // neutro: gli esagoni di B emergono da 100% trasparenti a 0% sopra A
                         HexScale = Math.Clamp(_settings.HexScale, 4f, 60f),
-                        WaveMix = Math.Clamp(_settings.WaveMix, 0f, 1f),
+                        WaveMix = _settings.EffectiveWaveMix(),
                         ClickOrigin = new Vector2(-0.5f, 0.5f), // parte dal centro e si espande verso i bordi
                         Cleanup = null,
                     });

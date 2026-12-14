@@ -14,7 +14,7 @@ internal static class Program
             // --selftest <cartella> [Hexagon|Glitch]: senza il nome prova entrambi gli effetti
             string? only = st + 2 < args.Length ? args[st + 2] : null;
             int rc = 0;
-            foreach (var effect in only != null ? new[] { only } : new[] { "Hexagon", "Glitch" })
+            foreach (var effect in only != null ? new[] { only } : Config.ColorPalettes.Effects)
                 rc |= Graphics.SelfTest.Run(args[st + 1], effect);
             Environment.ExitCode = rc;
             return;

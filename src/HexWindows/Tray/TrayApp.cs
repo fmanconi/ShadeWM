@@ -14,6 +14,7 @@ internal sealed class TrayApp : ApplicationContext
     private readonly WindowWatcher _watcher;
     private readonly NotifyIcon _icon;
     private readonly Icon _iconImage;
+    private SettingsForm? _studioForm;
 
     public TrayApp(Settings settings, string? demo = null)
     {
@@ -50,37 +51,33 @@ internal sealed class TrayApp : ApplicationContext
     {
         var menu = new ContextMenuStrip();
 
+        var studio = new ToolStripMenuItem("Personalizza (Studio)...") { Font = new Font(SystemFonts.MenuFont ?? Control.DefaultFont, FontStyle.Bold) };
+        studio.Click += (_, _) => OpenStudio();
+        menu.Items.Add(studio);
+        menu.Items.Add(new ToolStripSeparator());
+
         menu.Items.Add(Toggle("Chiusura", () => _settings.EnableClose, v => _settings.EnableClose = v));
         menu.Items.Add(Toggle("Minimizzazione", () => _settings.EnableMinimize, v => _settings.EnableMinimize = v));
         menu.Items.Add(Toggle("Apertura", () => _settings.EnableOpen, v => _settings.EnableOpen = v));
         menu.Items.Add(Toggle("Scopri finestra al cambio focus", () => _settings.EnableSwitchReveal, v => _settings.EnableSwitchReveal = v));
         menu.Items.Add(new ToolStripSeparator());
 
-        menu.Items.Add(Choice("Effetto chiusura", new (string, string)[] { ("Esagoni", "Hexagon"), ("Glitch", "Glitch") },
+        menu.Items.Add(Choice("Palette colori", ColorPalettes.All.Where(p => p.Id != "Custom").Select(p => (p.Label, p.Id)).ToArray(),
+            () => _settings.PaletteId, v => _settings.ApplyPalette(v)));
+        menu.Items.Add(Choice("Accessibilità", new (string, AccessibilityMode)[]
+            {
+                ("Normale", AccessibilityMode.Normal),
+                ("Alto contrasto", AccessibilityMode.HighContrast),
+                ("Daltonismo (Okabe-Ito)", AccessibilityMode.ColorBlindSafe),
+                ("Movimento ridotto", AccessibilityMode.ReducedMotion),
+            },
+            () => _settings.Accessibility, v => _settings.Accessibility = v));
+        menu.Items.Add(new ToolStripSeparator());
+
+        menu.Items.Add(Choice("Effetto chiusura", ColorPalettes.Effects.Select(e => (ColorPalettes.EffectLabel(e), e)).ToArray(),
             () => _settings.CloseEffect, v => _settings.CloseEffect = v));
-        menu.Items.Add(Choice("Effetto minimizzazione", new (string, string)[] { ("Esagoni", "Hexagon"), ("Glitch", "Glitch") },
+        menu.Items.Add(Choice("Effetto minimizzazione", ColorPalettes.Effects.Select(e => (ColorPalettes.EffectLabel(e), e)).ToArray(),
             () => _settings.MinimizeEffect, v => _settings.MinimizeEffect = v));
-        menu.Items.Add(Choice("Colore apertura", new (string, string)[]
-            {
-                ("Verde sito (Orbita B) (#8FD0B0)", "#8FD0B0"), ("Blu onda (#3898FF)", "#3898FF"),
-                ("Viola (#AD6BFF)", "#AD6BFF"), ("Ambra (#FF9429)", "#FF9429"),
-            },
-            () => _settings.OpenGlowColorHex, v => _settings.OpenGlowColorHex = v));
-        menu.Items.Add(Choice("Colore minimizzazione", new (string, string)[]
-            {
-                ("Blu onda (#3898FF)", "#3898FF"), ("Verde sito (Orbita B) (#8FD0B0)", "#8FD0B0"),
-                ("Ciano (#2EDBFF)", "#2EDBFF"), ("Viola (#AD6BFF)", "#AD6BFF"), ("Ambra (#FF9429)", "#FF9429"),
-            },
-            () => _settings.GlowColorHex, v => _settings.GlowColorHex = v));
-        menu.Items.Add(Choice("Colore chiusura", new (string, string)[]
-            {
-                ("Rosso scuro (#E03A4E)", "#E03A4E"), ("Blu onda (#3898FF)", "#3898FF"),
-                ("Verde sito (Orbita B) (#8FD0B0)", "#8FD0B0"), ("Viola (#AD6BFF)", "#AD6BFF"),
-            },
-            () => _settings.CloseGlowColorHex, v => _settings.CloseGlowColorHex = v));
-        menu.Items.Add(Choice("Scala esagoni", new (string, float)[] { ("Grandi (10)", 10f), ("Medi (14)", 14f), ("Piccoli (20)", 20f) },
-            () => _settings.HexScale, v => _settings.HexScale = v));
-        menu.Items.Add(Toggle("Onda dal clic", () => _settings.WaveMix > 0f, v => _settings.WaveMix = v ? 1.0f : 0f));
         menu.Items.Add(new ToolStripSeparator());
 
         var duration = new ToolStripMenuItem("Durata");
@@ -159,6 +156,18 @@ internal sealed class TrayApp : ApplicationContext
         var item = new ToolStripMenuItem(text) { Checked = get(), CheckOnClick = true };
         item.CheckedChanged += (_, _) => { set(item.Checked); _settings.Save(); };
         return item;
+    }
+
+    private void OpenStudio()
+    {
+        if (_studioForm is { IsDisposed: false })
+        {
+            if (_studioForm.WindowState == FormWindowState.Minimized) _studioForm.WindowState = FormWindowState.Normal;
+            _studioForm.Activate();
+            return;
+        }
+        _studioForm = new SettingsForm(_settings, Test, () => _icon.ContextMenuStrip = BuildMenu());
+        _studioForm.Show();
     }
 
     private void Test(TransitionKind kind)

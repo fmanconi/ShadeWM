@@ -14,14 +14,41 @@ internal sealed class Settings
     /// <summary>Durata dell'effetto in millisecondi.</summary>
     public int DurationMs { get; set; } = 700;
 
-    /// <summary>Effetto in chiusura completa ("Hexagon" = Esagoni, "Glitch" = segnale guasto).</summary>
+    /// <summary>Effetto in chiusura completa ("Hexagon", "Pixelate", "Iris", "Glitch").</summary>
     public string CloseEffect { get; set; } = "Hexagon";
 
-    /// <summary>Effetto in minimizzazione ("Hexagon" = Esagoni, "Glitch" = segnale guasto).</summary>
+    /// <summary>Effetto in minimizzazione.</summary>
     public string MinimizeEffect { get; set; } = "Hexagon";
 
-    /// <summary>Effetto in apertura (se abilitata).</summary>
+    /// <summary>Effetto in apertura.</summary>
     public string OpenEffect { get; set; } = "Hexagon";
+
+    /// <summary>Effetto al cambio finestra (scoperta neutra).</summary>
+    public string SwitchEffect { get; set; } = "Hexagon";
+
+    /// <summary>Preset palette attivo ("Standard", "OrbitaB", "Monochrome", "Cyberpunk", "WarmAmber", "Custom").</summary>
+    public string PaletteId { get; set; } = "Standard";
+
+    /// <summary>Modalità accessibilità (Normal, HighContrast, ColorBlindSafe, ReducedMotion).</summary>
+    public AccessibilityMode Accessibility { get; set; } = AccessibilityMode.Normal;
+
+    public void ApplyPalette(string id)
+    {
+        var p = ColorPalettes.Find(id);
+        PaletteId = p.Id;
+        if (p.Id != "Custom")
+        {
+            OpenGlowColorHex = p.OpenHex;
+            GlowColorHex = p.MinimizeHex;
+            CloseGlowColorHex = p.CloseHex;
+        }
+    }
+
+    public int EffectiveDurationMs()
+        => Accessibility == AccessibilityMode.ReducedMotion ? Math.Min(DurationMs, 220) : DurationMs;
+
+    public float EffectiveWaveMix()
+        => Accessibility == AccessibilityMode.ReducedMotion ? 0f : Math.Clamp(WaveMix, 0f, 1f);
 
     public string EffectFor(Graphics.TransitionKind kind) => kind switch
     {
@@ -50,12 +77,33 @@ internal sealed class Settings
     /// <summary>GlowColorHex come RGB 0..1; se il testo non è un colore valido torna il verde menta di default.</summary>
     public Vector3 GlowColor() => ParseHexColor(GlowColorHex);
 
-    public Vector3 GlowColorFor(Graphics.TransitionKind kind) => ParseHexColor(kind switch
+    public Vector3 GlowColorFor(Graphics.TransitionKind kind)
     {
-        Graphics.TransitionKind.Close => CloseGlowColorHex,
-        Graphics.TransitionKind.Open => OpenGlowColorHex,
-        _ => GlowColorHex,
-    });
+        if (Accessibility == AccessibilityMode.ColorBlindSafe)
+        {
+            return ParseHexColor(kind switch
+            {
+                Graphics.TransitionKind.Close => "#D55E00", // Okabe-Ito Vermilion
+                Graphics.TransitionKind.Open => "#009E73",  // Okabe-Ito Bluish-Green
+                _ => "#56B4E9",                             // Okabe-Ito Sky Blue
+            });
+        }
+        if (Accessibility == AccessibilityMode.HighContrast)
+        {
+            return ParseHexColor(kind switch
+            {
+                Graphics.TransitionKind.Close => "#FF4D6D",
+                Graphics.TransitionKind.Open => "#4ADE80",
+                _ => "#60A5FA",
+            });
+        }
+        return ParseHexColor(kind switch
+        {
+            Graphics.TransitionKind.Close => CloseGlowColorHex,
+            Graphics.TransitionKind.Open => OpenGlowColorHex,
+            _ => GlowColorHex,
+        });
+    }
 
     public static Vector3 ParseHexColor(string? hex)
     {
