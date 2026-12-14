@@ -64,7 +64,8 @@ internal sealed class TransitionDirector : IDisposable
                         if (cached != null)
                         {
                             // 0 ms di attesa: la foto c'è già, si parte dal thread UI (Play fa solo Enqueue + Set)
-                            try { Play(cached, TransitionKind.Open, hider.Restore); }
+                            var orig = kind == WinEventKind.MinimizeEnd ? new Vector2(0.5f, 0.0f) : new Vector2(-0.5f, 0.5f);
+                            try { Play(cached, TransitionKind.Open, hider.Restore, orig); }
                             catch (Exception ex) { hider.Restore(); Log.Error("Fast-path apertura fallito", ex); }
                             return;
                         }
@@ -165,14 +166,16 @@ internal sealed class TransitionDirector : IDisposable
                 break;
 
             case WinEventKind.Show:
+                PlayOpen(hwnd, hider, new Vector2(-0.5f, 0.5f)); // finestra nuova: parte dal centro
+                break;
             case WinEventKind.MinimizeEnd:
-                PlayOpen(hwnd, hider);
+                PlayOpen(hwnd, hider, new Vector2(0.5f, 0.0f));  // da miniaturizzata: parte dal basso
                 break;
         }
     }
 
     /// <summary><paramref name="hider"/>: finestra già nascosta da <see cref="Post"/> (Show/MinimizeEnd); se null si nasconde qui.</summary>
-    private void PlayOpen(IntPtr hwnd, LayeredHider? hider)
+    private void PlayOpen(IntPtr hwnd, LayeredHider? hider, Vector2? originOverride = null)
     {
         if (hider == null)
         {
@@ -196,18 +199,18 @@ internal sealed class TransitionDirector : IDisposable
         if (snap == null) return;
 
         _cache.Put(snap);
-        try { Play(snap, TransitionKind.Open, hider.Restore); }
+        try { Play(snap, TransitionKind.Open, hider.Restore, originOverride); }
         catch { hider.Restore(); throw; }
     }
 
-    private void Play(Snapshot snap, TransitionKind kind, Action? cleanup)
+    private void Play(Snapshot snap, TransitionKind kind, Action? cleanup, Vector2? originOverride = null)
     {
         MarkAnimated(snap.Hwnd, kind);
         Log.Info($"Play: {kind} {_settings.EffectFor(kind)} {snap.Width}x{snap.Height} ({snap.Bounds.Left},{snap.Bounds.Top} {snap.Width}x{snap.Height})");
-        _engine.Play(MakeRequest(snap, kind, cleanup));
+        _engine.Play(MakeRequest(snap, kind, cleanup, originOverride));
     }
 
-    private AnimationRequest MakeRequest(Snapshot snap, TransitionKind kind, Action? cleanup) => new()
+    private AnimationRequest MakeRequest(Snapshot snap, TransitionKind kind, Action? cleanup, Vector2? originOverride = null) => new()
     {
         Snapshot = snap,
         Kind = kind,
@@ -216,7 +219,7 @@ internal sealed class TransitionDirector : IDisposable
         GlowColor = _settings.GlowColorFor(kind),
         HexScale = Math.Clamp(_settings.HexScale, 4f, 60f),
         WaveMix = Math.Clamp(_settings.WaveMix, 0f, 1f),
-        ClickOrigin = OriginFor(snap, kind),
+        ClickOrigin = originOverride ?? OriginFor(snap, kind),
         Cleanup = cleanup,
     };
 
@@ -285,7 +288,7 @@ internal sealed class TransitionDirector : IDisposable
                         GlowColor = Vector3.Zero, // neutro: gli esagoni di B emergono da 100% trasparenti a 0% sopra A
                         HexScale = Math.Clamp(_settings.HexScale, 4f, 60f),
                         WaveMix = Math.Clamp(_settings.WaveMix, 0f, 1f),
-                        ClickOrigin = new Vector2(0.5f, 0.0f),
+                        ClickOrigin = new Vector2(-0.5f, 0.5f), // parte dal centro e si espande verso i bordi
                         Cleanup = null,
                     });
                 }

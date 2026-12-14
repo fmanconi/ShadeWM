@@ -95,12 +95,14 @@ float4 PSMain(VSOut i) : SV_Target
 
     float2 cellUv = float2(id.x / (hexScale * aspect), id.y / hexScale);
 
-    // ---- onda spaziale: d in [0..1] dalla sorgente (alto-destra per Close/Minimize, basso per Open) ----
+    // ---- onda spaziale: d in [0..1] dalla sorgente (se clickOrigin.x < 0 inverte: parte dal centro in Open 1→0) ----
     float2 asp = float2(aspect, 1.0);
-    float2 cO = clickOrigin;
+    bool invertWave = clickOrigin.x < 0.0;
+    float2 cO = float2(abs(clickOrigin.x), clickOrigin.y);
     float maxDist = max(max(length((float2(0, 0) - cO) * asp), length((float2(1, 0) - cO) * asp)),
                         max(length((float2(0, 1) - cO) * asp), length((float2(1, 1) - cO) * asp)));
     float dWave = length((cellUv - cO) * asp) / max(maxDist, 1e-4);
+    if (invertWave) dWave = 1.0 - dWave;
     float d = saturate(lerp(rnd, dWave, waveMix) + (rnd - 0.5) * 0.045);
 
     // progresso locale lp in [0..1] per ogni singola cella
