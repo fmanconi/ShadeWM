@@ -259,6 +259,7 @@ internal sealed class TransitionDirector : IDisposable
             _prevForeground = hwnd;
 
         if (_settings.EnableSwitchReveal && prev != IntPtr.Zero && prev != hwnd
+            && _cache.Contains(hwnd) // solo se stiamo passando a una finestra già esistente (non una appena aperta!)
             && NativeMethods.IsWindow(prev) && NativeMethods.IsWindowVisible(prev) && !NativeMethods.IsIconic(prev)
             && !WasRecentlyAnimated(prev, TransitionKind.Close) && !WasRecentlyAnimated(prev, TransitionKind.Minimize)
             && !WasRecentlyAnimated(hwnd, TransitionKind.Open)
