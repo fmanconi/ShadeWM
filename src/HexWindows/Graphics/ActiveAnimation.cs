@@ -55,7 +55,7 @@ internal sealed class ActiveAnimation : IDisposable
     /// <summary>Margine attorno alla finestra dove possono scivolare le bande del Glitch e l'alone degli esagoni.</summary>
     private const int Pad = 72;
     /// <summary>Fotogrammi in più a fine apertura, per dare a Windows il tempo di mostrare la finestra vera prima di togliere l'overlay.</summary>
-    private const int HoldFramesOpen = 7;
+    private const int HoldFramesOpen = 10;
     /// <summary>A fine chiusura/minimizzazione l'overlay è già trasparente: basta un fotogramma.</summary>
     private const int HoldFramesOther = 1;
     /// <summary>Progresso del primo fotogramma in chiusura/minimizzazione (0 = finestra intatta, nessun lampo).</summary>

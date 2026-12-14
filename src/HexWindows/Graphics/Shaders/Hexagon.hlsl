@@ -121,9 +121,6 @@ float4 PSMain(VSOut i) : SV_Target
     float shrink = smoothstep(0.34, 1.00, lp);
     float tileSize = lerp(lerp(0.520, 0.452, sep), 0.28, shrink);
     float tileMask = 1.0 - smoothstep(tileSize - 0.014, tileSize, hd);
-    float rim = tileMask * smoothstep(tileSize - 0.068, tileSize - 0.016, hd);
-    float splitLine = (1.0 - smoothstep(0.455, 0.485, 0.5 - hd + 0.455)) * splitGrid * (1.0 - sep);
-    float borderLine = smoothstep(0.465, 0.495, hd) * splitGrid * (1.0 - sep);
 
     // ---- LAYER 2: transizione colore e transizione trasparenza (sfasate) ----
     // entrambi iniziano dopo la separazione (~0.28..0.32): il colore finisce prima (0.62), la trasparenza finisce alla fine (1.00)
@@ -172,11 +169,10 @@ float4 PSMain(VSOut i) : SV_Target
         bloomCol = glowColor * 0.45;
     }
 
-    // colore della cella: finestra reale -> colore target -> (se rosso, sempre più scuro)
-    float3 inTile = neutral ? src.rgb : lerp(src.rgb, tileCol, colorMix);
-    float rimStrength = neutral ? (rim * 0.25 * splitGrid) : (rim * lerp(0.18, 0.55, colorMix) * splitGrid);
-    inTile = lerp(inTile, rimCol, rimStrength);
-    inTile = lerp(inTile, rimCol * 0.55, borderLine);
+    // colore della cella: gradiente morbido dal centro verso il bordo (mai bordi più luminosi del centro)
+    float centerShade = lerp(1.06, 0.86, smoothstep(0.0, max(tileSize, 0.01), hd));
+    float3 shadedTile = tileCol * centerShade;
+    float3 inTile = neutral ? src.rgb : lerp(src.rgb, shadedTile, colorMix);
 
     // spazi tra gli esagoni: si aprono in trasparenza durante la separazione
     float gapAlpha = src.a * (1.0 - sep) * (1.0 - smoothstep(0.0, 0.35, lp));
@@ -185,10 +181,8 @@ float4 PSMain(VSOut i) : SV_Target
     float3 col = lerp(src.rgb * 0.10, inTile, tileMask);
     float  al  = lerp(gapAlpha, tileA, tileMask) * inside;
 
-    // bagliore molto discreto sul bordo delle tessere durante la transizione
-    float rimGlow = neutral ? 0.0 : (exp(-max(hd - tileSize, 0.0) * 20.0) * sin(colorMix * 3.14159265) * cellAlpha * inside);
-    float3 rgb = col * al + bloomCol * rimGlow * 0.18;
-    float  a   = saturate(al + rimGlow * 0.14);
+    float3 rgb = col * al;
+    float  a   = saturate(al);
 
     // l'alone sta sotto: si vede solo dove la finestra non copre; in neutral (SwitchReveal) sotto c'è la vecchia finestra
     if (neutral)
