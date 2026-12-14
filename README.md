@@ -4,6 +4,12 @@ Lightweight Windows 11 system-tray utility that adds GPU-accelerated **Burn My W
 
 ![Hexagon window transition preview](docs/anteprima-hexagon.png)
 
+### Transition Stages & Effects
+
+| 1. Hex Split & Wave | 2. Color Transition | 3. Dissolve | Bonus: Glitch |
+|---|---|---|---|
+| ![Stage 1](docs/anteprima-hexagon-onda1.png) | ![Stage 2](docs/anteprima-hexagon.png) | ![Stage 3](docs/anteprima-hexagon-onda2.png) | ![Glitch](docs/anteprima-glitch.png) |
+
 ## Features
 
 - **Open**: Green hexagons in varied shades emerge from the bottom, compact into the window shape, and transition smoothly into the real window colors.
