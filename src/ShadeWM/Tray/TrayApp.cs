@@ -1,9 +1,9 @@
-using System.Drawing.Drawing2D;
-using HexWindows.Config;
-using HexWindows.Graphics;
-using HexWindows.Windowing;
+﻿using System.Drawing.Drawing2D;
+using ShadeWM.Config;
+using ShadeWM.Graphics;
+using ShadeWM.Windowing;
 
-namespace HexWindows.Tray;
+namespace ShadeWM.Tray;
 
 /// <summary>Icona nell'area di notifica e menu. Tiene insieme tutte le parti e le chiude in ordine.</summary>
 internal sealed class TrayApp : ApplicationContext
@@ -31,7 +31,7 @@ internal sealed class TrayApp : ApplicationContext
         _icon = new NotifyIcon
         {
             Icon = _iconImage,
-            Text = "HexWindows",
+            Text = "ShadeWM",
             Visible = true,
             ContextMenuStrip = BuildMenu(),
         };
@@ -178,7 +178,7 @@ internal sealed class TrayApp : ApplicationContext
         {
             t.Stop(); t.Dispose();
             if (!_director.PlayTest(kind))
-                _icon.ShowBalloonTip(2000, "HexWindows", "Nessuna finestra adatta in primo piano.", ToolTipIcon.Info);
+                _icon.ShowBalloonTip(2000, "ShadeWM", "Nessuna finestra adatta in primo piano.", ToolTipIcon.Info);
         };
         t.Start();
     }
@@ -216,7 +216,7 @@ internal sealed class TrayApp : ApplicationContext
         }
         IntPtr h = bmp.GetHicon();
         try { return (Icon)Icon.FromHandle(h).Clone(); }
-        finally { HexWindows.Native.NativeMethods.DestroyIcon(h); }
+        finally { ShadeWM.Native.NativeMethods.DestroyIcon(h); }
     }
 
     protected override void Dispose(bool disposing)

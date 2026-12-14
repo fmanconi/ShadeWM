@@ -1,7 +1,7 @@
-using System.Collections.Concurrent;
-using HexWindows.Native;
+﻿using System.Collections.Concurrent;
+using ShadeWM.Native;
 
-namespace HexWindows.Windowing;
+namespace ShadeWM.Windowing;
 
 /// <summary>
 /// Rende invisibile (alpha 0) una finestra di un altro processo mentre l'overlay anima la sua apertura,

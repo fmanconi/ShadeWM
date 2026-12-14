@@ -1,8 +1,8 @@
-using System.Collections.Concurrent;
-using HexWindows.Config;
-using HexWindows.Native;
+﻿using System.Collections.Concurrent;
+using ShadeWM.Config;
+using ShadeWM.Native;
 
-namespace HexWindows.Windowing;
+namespace ShadeWM.Windowing;
 
 /// <summary>
 /// Trigger predittivo: al mouse-down sui pulsanti della barra del titolo (minimizza/chiudi) arma l'overlay,
@@ -27,8 +27,8 @@ internal sealed class PredictiveHook : IDisposable
         _settings = settings;
         _director = director;
         _proc = HookProc;
-        _hookThread = new Thread(HookLoop) { IsBackground = true, Name = "HexWindows.PredictiveHook", Priority = ThreadPriority.Highest };
-        _worker = new Thread(WorkerLoop) { IsBackground = true, Name = "HexWindows.PredictiveWorker" };
+        _hookThread = new Thread(HookLoop) { IsBackground = true, Name = "ShadeWM.PredictiveHook", Priority = ThreadPriority.Highest };
+        _worker = new Thread(WorkerLoop) { IsBackground = true, Name = "ShadeWM.PredictiveWorker" };
         _worker.Start();
         _hookThread.Start();
         _hookReady.Wait(2000);

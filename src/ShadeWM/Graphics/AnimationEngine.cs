@@ -1,8 +1,8 @@
-using System.Collections.Concurrent;
-using HexWindows.Config;
-using HexWindows.Native;
+﻿using System.Collections.Concurrent;
+using ShadeWM.Config;
+using ShadeWM.Native;
 
-namespace HexWindows.Graphics;
+namespace ShadeWM.Graphics;
 
 /// <summary>
 /// Thread di rendering. A riposo dorme; device e shader (tutti e 4) restano pronti dall'avvio.
@@ -20,7 +20,7 @@ internal sealed class AnimationEngine : IDisposable
 
     public AnimationEngine()
     {
-        _thread = new Thread(Run) { IsBackground = true, Name = "HexWindows.Render", Priority = ThreadPriority.Highest };
+        _thread = new Thread(Run) { IsBackground = true, Name = "ShadeWM.Render", Priority = ThreadPriority.Highest };
         _thread.SetApartmentState(ApartmentState.STA);
         _thread.Start();
     }

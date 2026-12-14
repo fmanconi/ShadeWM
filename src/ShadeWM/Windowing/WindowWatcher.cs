@@ -1,6 +1,6 @@
-using HexWindows.Native;
+﻿using ShadeWM.Native;
 
-namespace HexWindows.Windowing;
+namespace ShadeWM.Windowing;
 
 /// <summary>Aggancia gli eventi di finestra di Windows (SetWinEventHook, fuori contesto). Va creato sul thread dell'interfaccia.</summary>
 internal sealed class WindowWatcher : IDisposable

@@ -1,8 +1,8 @@
-using System.Runtime.InteropServices;
-using HexWindows.Config;
-using HexWindows.Native;
+﻿using System.Runtime.InteropServices;
+using ShadeWM.Config;
+using ShadeWM.Native;
 
-namespace HexWindows.Windowing;
+namespace ShadeWM.Windowing;
 
 internal static class WindowCapture
 {

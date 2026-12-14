@@ -1,7 +1,7 @@
-using HexWindows.Config;
-using HexWindows.Tray;
+﻿using ShadeWM.Config;
+using ShadeWM.Tray;
 
-namespace HexWindows;
+namespace ShadeWM;
 
 internal static class Program
 {
@@ -20,7 +20,7 @@ internal static class Program
             return;
         }
 
-        using var mutex = new Mutex(true, @"Local\HexWindows.SingleInstance", out bool first);
+        using var mutex = new Mutex(true, @"Local\ShadeWM.SingleInstance", out bool first);
         if (!first) return; // una sola copia nella tray
 
         try
@@ -47,7 +47,7 @@ internal static class Program
         Application.ApplicationExit += (_, _) => Windowing.LayeredHider.RestoreAll();
 
         var settings = Settings.Load();
-        Log.Info($"Avvio HexWindows {typeof(Program).Assembly.GetName().Version}, Close={settings.CloseEffect}, Minimize={settings.MinimizeEffect}, Open={settings.EnableOpen}");
+        Log.Info($"Avvio ShadeWM {typeof(Program).Assembly.GetName().Version}, Close={settings.CloseEffect}, Minimize={settings.MinimizeEffect}, Open={settings.EnableOpen}");
         int di = Array.IndexOf(args, "--demo");
         Application.Run(new TrayApp(settings, di >= 0 && di + 1 < args.Length ? args[di + 1] : null));
     }

@@ -1,13 +1,13 @@
-using HexWindows.Native;
+﻿using ShadeWM.Native;
 using Microsoft.Win32;
 
-namespace HexWindows.Config;
+namespace ShadeWM.Config;
 
 /// <summary>Avvio con Windows e animazione di minimizzazione di sistema.</summary>
 internal static class SystemIntegration
 {
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    private const string RunValue = "HexWindows";
+    private const string RunValue = "ShadeWM";
 
     // ---- avvio automatico ----
     public static bool IsAutostart()

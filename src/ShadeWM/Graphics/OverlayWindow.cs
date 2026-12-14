@@ -1,7 +1,7 @@
-using System.Runtime.InteropServices;
-using HexWindows.Native;
+﻿using System.Runtime.InteropServices;
+using ShadeWM.Native;
 
-namespace HexWindows.Graphics;
+namespace ShadeWM.Graphics;
 
 /// <summary>
 /// Finestra senza bordi, sempre in primo piano, trasparente ai clic e senza bitmap di reindirizzamento:
@@ -9,7 +9,7 @@ namespace HexWindows.Graphics;
 /// </summary>
 internal sealed class OverlayWindow : IDisposable
 {
-    private const string ClassName = "HexWindowsOverlay";
+    private const string ClassName = "ShadeWMOverlay";
     private static bool _registered;
     private static readonly WndProc Proc = WindowProc; // tenuto vivo per tutta la vita del processo
 
@@ -20,7 +20,7 @@ internal sealed class OverlayWindow : IDisposable
         EnsureClass();
         uint ex = (uint)(NativeMethods.WS_EX_NOREDIRECTIONBITMAP | NativeMethods.WS_EX_TOPMOST | NativeMethods.WS_EX_TRANSPARENT
                          | NativeMethods.WS_EX_TOOLWINDOW | NativeMethods.WS_EX_NOACTIVATE);
-        Handle = NativeMethods.CreateWindowEx(ex, ClassName, "HexWindows overlay", NativeMethods.WS_POPUP,
+        Handle = NativeMethods.CreateWindowEx(ex, ClassName, "ShadeWM overlay", NativeMethods.WS_POPUP,
             x, y, width, height, IntPtr.Zero, IntPtr.Zero, NativeMethods.GetModuleHandle(null), IntPtr.Zero);
         if (Handle == IntPtr.Zero) throw new InvalidOperationException("CreateWindowEx fallita: " + Marshal.GetLastWin32Error());
     }

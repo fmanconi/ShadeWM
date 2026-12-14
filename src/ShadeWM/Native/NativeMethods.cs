@@ -1,7 +1,7 @@
-using System.Runtime.InteropServices;
+﻿using System.Runtime.InteropServices;
 using System.Text;
 
-namespace HexWindows.Native;
+namespace ShadeWM.Native;
 
 [StructLayout(LayoutKind.Sequential)]
 internal struct RECT

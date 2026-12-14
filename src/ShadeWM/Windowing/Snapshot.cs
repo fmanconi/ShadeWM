@@ -1,6 +1,6 @@
-using HexWindows.Native;
+﻿using ShadeWM.Native;
 
-namespace HexWindows.Windowing;
+namespace ShadeWM.Windowing;
 
 /// <summary>Foto di una finestra: pixel BGRA opachi, ritagliati sul bordo visibile (senza ombra).</summary>
 internal sealed class Snapshot

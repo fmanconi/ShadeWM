@@ -1,4 +1,4 @@
-namespace HexWindows.Config;
+﻿namespace ShadeWM.Config;
 
 internal enum AccessibilityMode
 {

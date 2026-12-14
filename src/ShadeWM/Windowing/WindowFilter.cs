@@ -1,8 +1,8 @@
-using System.Runtime.InteropServices;
-using HexWindows.Config;
-using HexWindows.Native;
+﻿using System.Runtime.InteropServices;
+using ShadeWM.Config;
+using ShadeWM.Native;
 
-namespace HexWindows.Windowing;
+namespace ShadeWM.Windowing;
 
 /// <summary>Decide quali finestre meritano un'animazione: solo finestre vere, mai menu, tooltip, barra delle applicazioni.</summary>
 internal static class WindowFilter
@@ -12,7 +12,7 @@ internal static class WindowFilter
         "Shell_TrayWnd", "Shell_SecondaryTrayWnd", "Progman", "WorkerW", "#32768", "#32770_dummy",
         "tooltips_class32", "SysShadow", "NotifyIconOverflowWindow", "TopLevelWindowForOverflowXamlIsland",
         "XamlExplorerHostIslandWindow", "ForegroundStaging", "MultitaskingViewFrame", "Windows.UI.Core.CoreWindow",
-        "TaskListThumbnailWnd", "TaskListOverlayWnd", "HexWindowsOverlay", "IME", "MSCTFIME UI", "CEF-OSC-WIDGET",
+        "TaskListThumbnailWnd", "TaskListOverlayWnd", "ShadeWMOverlay", "IME", "MSCTFIME UI", "CEF-OSC-WIDGET",
     };
 
     /// <summary>Finestre che non sopportano di essere rese trasparenti dall'esterno (effetto di apertura).</summary>

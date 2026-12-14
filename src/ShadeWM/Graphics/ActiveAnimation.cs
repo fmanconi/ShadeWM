@@ -1,14 +1,14 @@
-using System.Numerics;
+﻿using System.Numerics;
 using System.Runtime.InteropServices;
-using HexWindows.Native;
-using HexWindows.Windowing;
+using ShadeWM.Native;
+using ShadeWM.Windowing;
 using Vortice.Direct3D;
 using Vortice.Direct3D11;
 using Vortice.DirectComposition;
 using Vortice.DXGI;
 using Vortice.Mathematics;
 
-namespace HexWindows.Graphics;
+namespace ShadeWM.Graphics;
 
 internal enum TransitionKind { Close, Minimize, Open }
 

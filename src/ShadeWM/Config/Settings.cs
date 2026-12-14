@@ -1,9 +1,9 @@
-using System.Numerics;
+﻿using System.Numerics;
 using System.Text.Json;
 
-namespace HexWindows.Config;
+namespace ShadeWM.Config;
 
-/// <summary>Impostazioni salvate in %APPDATA%\HexWindows\settings.json.</summary>
+/// <summary>Impostazioni salvate in %APPDATA%\ShadeWM\settings.json.</summary>
 internal sealed class Settings
 {
     public bool EnableClose { get; set; } = true;
@@ -149,7 +149,7 @@ internal sealed class Settings
     };
 
     public static string Directory => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "HexWindows");
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ShadeWM");
     public static string FilePath => Path.Combine(Directory, "settings.json");
 
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };

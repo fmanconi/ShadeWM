@@ -1,4 +1,4 @@
-using System.Reflection;
+﻿using System.Reflection;
 using System.Text;
 using Vortice.Direct3D;
 using Vortice.Direct3D11;
@@ -6,7 +6,7 @@ using Vortice.DirectComposition;
 using Vortice.DXGI;
 using Vortice.D3DCompiler;
 
-namespace HexWindows.Graphics;
+namespace ShadeWM.Graphics;
 
 /// <summary>Device Direct3D 11 + DirectComposition condiviso da tutte le animazioni. Nasce alla prima animazione e si libera da fermo.</summary>
 internal sealed class GpuContext : IDisposable
@@ -58,7 +58,7 @@ internal sealed class GpuContext : IDisposable
 
     private static byte[] CompileShaderUncached(string effect, string entry, string profile)
     {
-        string resource = $"HexWindows.Graphics.Shaders.{effect}.hlsl";
+        string resource = $"ShadeWM.Graphics.Shaders.{effect}.hlsl";
         using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(resource)
             ?? throw new InvalidOperationException($"Shader '{effect}' non trovato ({resource})");
         string source = new StreamReader(stream, Encoding.UTF8).ReadToEnd();

@@ -1,4 +1,4 @@
-using System.Drawing.Imaging;
+﻿using System.Drawing.Imaging;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using Vortice.Direct3D;
@@ -6,10 +6,10 @@ using Vortice.Direct3D11;
 using Vortice.DXGI;
 using Vortice.Mathematics;
 
-namespace HexWindows.Graphics;
+namespace ShadeWM.Graphics;
 
 /// <summary>
-/// <c>HexWindows.exe --selftest cartella</c>: compila lo shader, disegna una finestra finta a vari punti dell'animazione
+/// <c>ShadeWM.exe --selftest cartella</c>: compila lo shader, disegna una finestra finta a vari punti dell'animazione
 /// e salva dei PNG, senza aprire nessuna finestra sullo schermo. Serve a vedere l'effetto senza toccare il desktop.
 /// </summary>
 internal static class SelfTest

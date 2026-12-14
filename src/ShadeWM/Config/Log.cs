@@ -1,10 +1,10 @@
-namespace HexWindows.Config;
+﻿namespace ShadeWM.Config;
 
-/// <summary>Log minimale su file (%APPDATA%\HexWindows\hexwindows.log), tagliato oltre 512 KB.</summary>
+/// <summary>Log minimale su file (%APPDATA%\ShadeWM\ShadeWM.log), tagliato oltre 512 KB.</summary>
 internal static class Log
 {
     private static readonly object Gate = new();
-    private static string Path_ => Path.Combine(Settings.Directory, "hexwindows.log");
+    private static string Path_ => Path.Combine(Settings.Directory, "ShadeWM.log");
 
     public static void Info(string msg) => Write("INFO ", msg);
     public static void Error(string msg, Exception? ex = null) => Write("ERROR", ex == null ? msg : $"{msg}: {ex}");

@@ -1,10 +1,10 @@
-using System.Collections.Concurrent;
+﻿using System.Collections.Concurrent;
 using System.Numerics;
-using HexWindows.Config;
-using HexWindows.Graphics;
-using HexWindows.Native;
+using ShadeWM.Config;
+using ShadeWM.Graphics;
+using ShadeWM.Native;
 
-namespace HexWindows.Windowing;
+namespace ShadeWM.Windowing;
 
 internal enum WinEventKind { Foreground, Show, Hide, Destroy, MinimizeStart, MinimizeEnd, MoveSizeEnd }
 
@@ -30,7 +30,7 @@ internal sealed class TransitionDirector : IDisposable
     {
         _settings = settings;
         _engine = engine;
-        _thread = new Thread(Run) { IsBackground = true, Name = "HexWindows.Director" };
+        _thread = new Thread(Run) { IsBackground = true, Name = "ShadeWM.Director" };
         _thread.Start();
     }
 

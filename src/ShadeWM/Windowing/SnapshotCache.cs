@@ -1,4 +1,4 @@
-namespace HexWindows.Windowing;
+﻿namespace ShadeWM.Windowing;
 
 /// <summary>
 /// Ultima foto di ogni finestra recente. Serve alla chiusura: quando Windows ci avvisa che la finestra

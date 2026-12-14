@@ -1,7 +1,7 @@
-using HexWindows.Config;
-using HexWindows.Graphics;
+﻿using ShadeWM.Config;
+using ShadeWM.Graphics;
 
-namespace HexWindows.Tray;
+namespace ShadeWM.Tray;
 
 /// <summary>Finestra di personalizzazione "Studio" in tema scuro: transizioni, palette colori e accessibilità.</summary>
 internal sealed class SettingsForm : Form
@@ -32,7 +32,7 @@ internal sealed class SettingsForm : Form
         _onTest = onTest;
         _onChanged = onChanged;
 
-        Text = "HexWindows — Studio Personalizzazione";
+        Text = "ShadeWM — Studio Personalizzazione";
         StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
@@ -51,7 +51,7 @@ internal sealed class SettingsForm : Form
 
         var title = new Label
         {
-            Text = "HexWindows Studio",
+            Text = "ShadeWM Studio",
             Font = new Font("Segoe UI Semibold", 14f),
             ForeColor = Accent,
             Location = new Point(20, y),
