@@ -19,7 +19,7 @@ internal sealed class OverlayWindow : IDisposable
     {
         EnsureClass();
         uint ex = (uint)(NativeMethods.WS_EX_NOREDIRECTIONBITMAP | NativeMethods.WS_EX_TOPMOST | NativeMethods.WS_EX_TRANSPARENT
-                         | NativeMethods.WS_EX_TOOLWINDOW | NativeMethods.WS_EX_NOACTIVATE);
+                         | NativeMethods.WS_EX_TOOLWINDOW | NativeMethods.WS_EX_NOACTIVATE | NativeMethods.WS_EX_LAYERED);
         Handle = NativeMethods.CreateWindowEx(ex, ClassName, "ShadeWM overlay", NativeMethods.WS_POPUP,
             x, y, width, height, IntPtr.Zero, IntPtr.Zero, NativeMethods.GetModuleHandle(null), IntPtr.Zero);
         if (Handle == IntPtr.Zero) throw new InvalidOperationException("CreateWindowEx fallita: " + Marshal.GetLastWin32Error());

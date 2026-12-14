@@ -59,6 +59,15 @@ Settings and logs are stored in `%APPDATA%\ShadeWM\` (`settings.json`, `ShadeWM.
 - System UI, tooltips, owner windows, borderless fullscreen apps, and D3D fullscreen games are intentionally skipped.
 - Elevated (Administrator) windows cannot be hidden for the Open transition due to Windows UIPI, though Minimize and Close still animate.
 
+## Linux (GNOME Shell 45–50+)
+
+An experimental GNOME Shell extension (`shadewm@fmanconi.github.io`) with all 4 GLSL shaders, color palettes, accessibility modes, and Libadwaita preferences is included in `linux/gnome/`:
+
+```bash
+cd linux/gnome
+./install.sh
+```
+
 ## License
 
 [MIT](LICENSE)

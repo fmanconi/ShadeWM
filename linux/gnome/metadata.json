@@ -1,0 +1,8 @@
+{
+  "name": "ShadeWM",
+  "description": "GPU-accelerated window transitions (Hexagon, Pixelate, Iris, Glitch) with accessibility palettes and reduced-motion support.",
+  "uuid": "shadewm@fmanconi.github.io",
+  "settings-schema": "org.gnome.shell.extensions.shadewm",
+  "shell-version": ["45", "46", "47", "48", "49", "50"],
+  "url": "https://github.com/fmanconi/ShadeWM"
+}

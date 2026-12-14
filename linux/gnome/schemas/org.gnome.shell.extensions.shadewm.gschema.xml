@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.shadewm" path="/org/gnome/shell/extensions/shadewm/">
+    <key name="enable-open" type="b">
+      <default>true</default>
+      <summary>Animate window open</summary>
+    </key>
+    <key name="enable-minimize" type="b">
+      <default>true</default>
+      <summary>Animate window minimize and unminimize</summary>
+    </key>
+    <key name="enable-close" type="b">
+      <default>true</default>
+      <summary>Animate window close</summary>
+    </key>
+    <key name="theme" type="s">
+      <default>'hexagon'</default>
+      <summary>Transition shader theme (hexagon, pixelate, iris, glitch)</summary>
+    </key>
+    <key name="palette" type="s">
+      <default>'standard'</default>
+      <summary>Color palette preset (standard, orbitab, monochrome, cyberpunk, warmamber, custom)</summary>
+    </key>
+    <key name="accessibility" type="s">
+      <default>'normal'</default>
+      <summary>Accessibility mode (normal, high-contrast, colorblind-safe, reduced-motion)</summary>
+    </key>
+    <key name="open-color" type="s">
+      <default>'#8FD0B0'</default>
+      <summary>Hex color for open transition</summary>
+    </key>
+    <key name="minimize-color" type="s">
+      <default>'#3898FF'</default>
+      <summary>Hex color for minimize transition</summary>
+    </key>
+    <key name="close-color" type="s">
+      <default>'#E03A4E'</default>
+      <summary>Hex color for close transition</summary>
+    </key>
+    <key name="hex-scale" type="d">
+      <default>16.0</default>
+      <summary>Vertical cell density</summary>
+    </key>
+    <key name="duration-ms" type="i">
+      <default>450</default>
+      <summary>Animation duration in milliseconds</summary>
+    </key>
+    <key name="wave-mix" type="d">
+      <default>1.0</default>
+      <summary>Directional wave mix (0 = random, 1 = directional)</summary>
+    </key>
+  </schema>
+</schemalist>
