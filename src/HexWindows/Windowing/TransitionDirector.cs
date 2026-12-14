@@ -218,7 +218,34 @@ internal sealed class TransitionDirector : IDisposable
     {
         MarkAnimated(snap.Hwnd, kind);
         Log.Info($"Play: {kind} {_settings.EffectFor(kind)} {snap.Width}x{snap.Height} ({snap.Bounds.Left},{snap.Bounds.Top} {snap.Width}x{snap.Height})");
-        _engine.Play(MakeRequest(snap, kind, cleanup, originOverride));
+        var req = MakeRequest(snap, kind, cleanup, originOverride);
+        // chiusura/minimizzazione: se il clic predittivo ha già armato l'overlay, parte da lì senza ricrearlo
+        if (kind == TransitionKind.Open) _engine.Play(req); else _engine.TriggerArmedOrPlay(req);
+    }
+
+    /// <summary>Mouse-down sui pulsanti della barra del titolo: arma l'overlay prima che Windows minimizzi/chiuda.
+    /// Chiamato dal worker di <see cref="PredictiveHook"/> (mai dal thread del hook).</summary>
+    public void ArmWindow(IntPtr hwnd, RECT bounds)
+    {
+        if (WasRecentlyAnimated(hwnd, TransitionKind.Minimize) || WasRecentlyAnimated(hwnd, TransitionKind.Close)) return;
+        var snap = _cache.Peek(hwnd);
+        // foto assente o vecchia (finestra spostata/ridimensionata): si cattura al volo
+        if (snap == null || Math.Abs(snap.Bounds.Left - bounds.Left) > 2 || Math.Abs(snap.Bounds.Top - bounds.Top) > 2
+            || Math.Abs(snap.Bounds.Right - bounds.Right) > 2 || Math.Abs(snap.Bounds.Bottom - bounds.Bottom) > 2)
+        {
+            snap = WindowCapture.Capture(hwnd);
+            if (snap == null) return;
+            _cache.Put(snap);
+        }
+        // la finestra potrebbe essere sparita mentre si fotografava
+        if (!NativeMethods.IsWindow(hwnd) || !NativeMethods.IsWindowVisible(hwnd) || NativeMethods.IsIconic(hwnd)) return;
+        var req = MakeRequest(snap, TransitionKind.Minimize, null);
+        _engine.Arm(new AnimationRequest
+        {
+            Snapshot = req.Snapshot, Kind = req.Kind, DurationMs = req.DurationMs, Effect = req.Effect,
+            GlowColor = req.GlowColor, HexScale = req.HexScale, WaveMix = req.WaveMix, ClickOrigin = req.ClickOrigin,
+            Armed = true,
+        });
     }
 
     private AnimationRequest MakeRequest(Snapshot snap, TransitionKind kind, Action? cleanup, Vector2? originOverride = null) => new()

@@ -10,7 +10,8 @@ namespace HexWindows.Graphics;
 /// </summary>
 internal sealed class AnimationEngine : IDisposable
 {
-    private readonly ConcurrentQueue<AnimationRequest> _queue = new();
+    private enum Mode { Play, Arm, TriggerOrPlay }
+    private readonly ConcurrentQueue<(AnimationRequest Req, Mode Mode)> _queue = new();
     private readonly AutoResetEvent _wake = new(false);
     private readonly Thread _thread;
     private readonly List<ActiveAnimation> _active = new();
@@ -26,9 +27,17 @@ internal sealed class AnimationEngine : IDisposable
 
     public int ActiveCount => _active.Count + _queue.Count;
 
-    public void Play(AnimationRequest request)
+    public void Play(AnimationRequest request) => Enqueue(request, Mode.Play);
+
+    /// <summary>Pre-arma l'overlay di una finestra (progress 0, trasparente ai clic). Ignorato se la finestra ha già un'animazione.</summary>
+    public void Arm(AnimationRequest request) => Enqueue(request, Mode.Arm);
+
+    /// <summary>Se la finestra ha un overlay armato lo fa partire subito da t = 0, altrimenti è un normale Play.</summary>
+    public void TriggerArmedOrPlay(AnimationRequest request) => Enqueue(request, Mode.TriggerOrPlay);
+
+    private void Enqueue(AnimationRequest request, Mode mode)
     {
-        _queue.Enqueue(request);
+        _queue.Enqueue((request, mode));
         _wake.Set();
     }
 
@@ -44,7 +53,7 @@ internal sealed class AnimationEngine : IDisposable
 
         while (!_quit)
         {
-            while (_queue.TryDequeue(out var req)) Start(req);
+            while (_queue.TryDequeue(out var item)) Dispatch(item.Req, item.Mode);
 
             if (_active.Count == 0)
             {
@@ -70,8 +79,33 @@ internal sealed class AnimationEngine : IDisposable
 
         foreach (var a in _active) a.Dispose();
         _active.Clear();
-        while (_queue.TryDequeue(out var r)) { try { r.Cleanup?.Invoke(); } catch { } }
+        while (_queue.TryDequeue(out var r)) { try { r.Req.Cleanup?.Invoke(); } catch { } }
         _gpu?.Dispose();
+    }
+
+    private void Dispatch(AnimationRequest req, Mode mode)
+    {
+        var hwnd = req.Snapshot.Hwnd;
+        if (mode == Mode.Arm)
+        {
+            // niente duplicati: già armata o già animata
+            if (!req.Armed || _active.Any(a => a.Hwnd == hwnd)) { try { req.Cleanup?.Invoke(); } catch { } return; }
+        }
+        else if (mode == Mode.TriggerOrPlay)
+        {
+            var armed = _active.FirstOrDefault(a => a.Hwnd == hwnd && a.IsArmed);
+            if (armed != null)
+            {
+                try
+                {
+                    armed.Trigger(req.Kind, req.Effect, req.GlowColor, req.DurationMs, req.ClickOrigin, req.HexScale, req.WaveMix);
+                    try { req.Cleanup?.Invoke(); } catch { }
+                    return;
+                }
+                catch (Exception ex) { Log.Error("Trigger dell'overlay armato fallito", ex); }
+            }
+        }
+        Start(req);
     }
 
     private void Start(AnimationRequest req)

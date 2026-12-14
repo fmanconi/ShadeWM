@@ -8,7 +8,8 @@ internal sealed class Settings
 {
     public bool EnableClose { get; set; } = true;
     public bool EnableMinimize { get; set; } = true;
-    public bool EnableOpen { get; set; } = true;
+    // Spento di default: senza DLL injection l'apertura fa sempre un lampo di 1 frame prima di EVENT_OBJECT_SHOW. Resta attivabile da menu/Studio.
+    public bool EnableOpen { get; set; } = false;
     public bool EnableSwitchReveal { get; set; } = true;
 
     /// <summary>Durata dell'effetto in millisecondi.</summary>

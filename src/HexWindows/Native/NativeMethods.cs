@@ -60,6 +60,7 @@ internal struct ANIMATIONINFO
     public int iMinAnimate;
 }
 
+internal delegate IntPtr LowLevelMouseProc(int nCode, IntPtr wParam, IntPtr lParam);
 internal delegate void WinEventProc(IntPtr hook, uint evt, IntPtr hwnd, int idObject, int idChild, uint thread, uint time);
 internal delegate IntPtr WndProc(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam);
 
@@ -96,6 +97,8 @@ internal static class NativeMethods
     public const uint WM_NCHITTEST = 0x0084;
     public const uint WM_MOUSEACTIVATE = 0x0021;
     public const uint WM_QUIT = 0x0012;
+    public const int WH_MOUSE_LL = 14;
+    public const int WM_LBUTTONDOWN = 0x0201;
     public const uint PM_REMOVE = 1;
     public const int HTTRANSPARENT = -1;
     public const int MA_NOACTIVATE = 3;
@@ -118,6 +121,15 @@ internal static class NativeMethods
     public static extern IntPtr SetWinEventHook(uint min, uint max, IntPtr hmod, WinEventProc proc, uint pid, uint tid, uint flags);
     [DllImport("user32.dll")]
     public static extern bool UnhookWinEvent(IntPtr hook);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern IntPtr SetWindowsHookEx(int idHook, LowLevelMouseProc proc, IntPtr hmod, uint threadId);
+    [DllImport("user32.dll")] public static extern bool UnhookWindowsHookEx(IntPtr hook);
+    [DllImport("user32.dll")] public static extern IntPtr CallNextHookEx(IntPtr hook, int nCode, IntPtr wParam, IntPtr lParam);
+    [DllImport("user32.dll")] public static extern int GetMessage(out MSG msg, IntPtr hwnd, uint min, uint max);
+    [DllImport("user32.dll")] public static extern bool PostThreadMessage(uint threadId, uint msg, UIntPtr wParam, IntPtr lParam);
+    [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(POINT pt);
+    [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
 
     [DllImport("user32.dll")] public static extern bool DestroyIcon(IntPtr icon);
     public delegate bool EnumWindowsProc(IntPtr hwnd, IntPtr lParam);

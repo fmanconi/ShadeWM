@@ -12,6 +12,7 @@ internal sealed class TrayApp : ApplicationContext
     private readonly AnimationEngine _engine;
     private readonly TransitionDirector _director;
     private readonly WindowWatcher _watcher;
+    private readonly PredictiveHook _predictive;
     private readonly NotifyIcon _icon;
     private readonly Icon _iconImage;
     private SettingsForm? _studioForm;
@@ -24,6 +25,7 @@ internal sealed class TrayApp : ApplicationContext
         _engine = new AnimationEngine();
         _director = new TransitionDirector(_settings, _engine);
         _watcher = new WindowWatcher(_director);
+        _predictive = new PredictiveHook(_settings, _director);
 
         _iconImage = MakeIcon();
         _icon = new NotifyIcon
@@ -223,6 +225,7 @@ internal sealed class TrayApp : ApplicationContext
         {
             _icon.Visible = false;
             _icon.Dispose();
+            _predictive.Dispose();
             _watcher.Dispose();
             _director.Dispose();
             _engine.Dispose();

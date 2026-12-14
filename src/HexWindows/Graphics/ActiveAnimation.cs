@@ -29,6 +29,8 @@ internal sealed class AnimationRequest
     public Action? Cleanup { get; init; }
     /// <summary>SwitchReveal: ha priorità minima, non deve mai interrompere un'Open/Minimize/Close sulla stessa finestra.</summary>
     public bool IsReveal { get; init; }
+    /// <summary>Overlay pre-armato: resta fermo a progress 0 finché non arriva Trigger (o scade ArmTimeoutMs).</summary>
+    public bool Armed { get; init; }
 }
 
 [StructLayout(LayoutKind.Sequential)]
@@ -62,9 +64,11 @@ internal sealed class ActiveAnimation : IDisposable
     private const long HoldMsOther = 0;
     /// <summary>Progresso del primo fotogramma in chiusura/minimizzazione (0 = finestra intatta, nessun lampo).</summary>
     private const float StartProgress = 0.00f;
+    /// <summary>Un overlay armato senza Trigger si chiude in silenzio dopo questo tempo.</summary>
+    public const long ArmTimeoutMs = 450;
 
     private readonly GpuContext _gpu;
-    private readonly AnimationRequest _req;
+    private AnimationRequest _req;
     private readonly OverlayWindow _window;
     private readonly IDXGISwapChain1 _swapChain;
     private readonly IDCompositionTarget _target = null!;
@@ -75,7 +79,7 @@ internal sealed class ActiveAnimation : IDisposable
     private readonly ID3D11ShaderResourceView? _bgView;
     private readonly ID3D11RenderTargetView _rtv;
     private readonly ID3D11Buffer _constants;
-    private readonly ID3D11PixelShader _pixelShader;
+    private ID3D11PixelShader _pixelShader;
     private readonly uint _width, _height;
     private readonly float _seed;
     /// <summary>Parte DOPO la creazione di finestra, swap chain e texture e dopo il primo Present: il frame 0 è davvero t = 0.</summary>
@@ -83,8 +87,11 @@ internal sealed class ActiveAnimation : IDisposable
     private long _holdEndTick = -1;
     private int _cleanupDone;
     private bool _disposed;
+    private long _armedTick;
 
     public bool Finished { get; private set; }
+    /// <summary>True finché l'overlay aspetta il Trigger: fermo a progress 0, identico alla finestra vera.</summary>
+    public bool IsArmed { get; private set; }
 
     public IntPtr Hwnd => _req.Snapshot.Hwnd;
     public bool IsReveal => _req.IsReveal;
@@ -93,6 +100,7 @@ internal sealed class ActiveAnimation : IDisposable
     {
         _gpu = gpu;
         _req = req;
+        IsArmed = req.Armed;
         var snap = req.Snapshot;
         _width = (uint)(snap.Width + Pad * 2);
         _height = (uint)(snap.Height + Pad * 2);
@@ -176,6 +184,28 @@ internal sealed class ActiveAnimation : IDisposable
         _window.Show();
         gpu.CompDevice.Commit();
         NativeMethods.DwmFlush();
+        _startTick = _armedTick = Environment.TickCount64;
+    }
+
+    /// <summary>Fa partire da t = 0 un overlay armato, senza ricreare finestra né swap chain.</summary>
+    public void Trigger(TransitionKind kind, string effect, Vector3 glowColor,
+        int? durationMs = null, Vector2? clickOrigin = null, float? hexScale = null, float? waveMix = null)
+    {
+        if (!IsArmed || _disposed) return;
+        _req = new AnimationRequest
+        {
+            Snapshot = _req.Snapshot,
+            Kind = kind,
+            DurationMs = durationMs ?? _req.DurationMs,
+            Effect = effect,
+            GlowColor = glowColor,
+            HexScale = hexScale ?? _req.HexScale,
+            WaveMix = waveMix ?? _req.WaveMix,
+            ClickOrigin = clickOrigin ?? _req.ClickOrigin,
+            Cleanup = _req.Cleanup,
+        };
+        _pixelShader = _gpu.GetPixelShader(effect);
+        IsArmed = false;
         _startTick = Environment.TickCount64;
     }
 
@@ -183,6 +213,13 @@ internal sealed class ActiveAnimation : IDisposable
     public bool Step()
     {
         if (_disposed) return false;
+        if (IsArmed)
+        {
+            // fermo a progress 0 (già presentato): scaduto il tempo senza Trigger, via in silenzio
+            if (Environment.TickCount64 - _armedTick < ArmTimeoutMs) return true;
+            Finished = true;
+            return false;
+        }
         float elapsed = (Environment.TickCount64 - _startTick) / 1000f;
         float t = Math.Clamp(elapsed * 1000f / Math.Max(_req.DurationMs, 50), 0f, 1f);
         float progress;
