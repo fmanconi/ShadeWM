@@ -15,7 +15,7 @@ cbuffer Params : register(b0)
     float  edgeWidth;     // (non usato)
     float  flameReach;    // margine dell'overlay attorno alla finestra: fin dove possono scivolare le bande
     float  seed;          // cambia il guasto a ogni animazione
-    // --- sotto: usati da Hexagon.hlsl, ma il cbuffer deve restare identico (80 byte) ---
+    // --- sotto: condivisi con gli altri shader, il cbuffer deve restare identico (80 byte) ---
     float3 glowColor;
     float  hexScale;
     float2 clickOrigin;
@@ -98,6 +98,8 @@ float4 PSMain(VSOut i) : SV_Target
     float a = max(cG.a, max(cR.a, cB.a));
     float3 rgb = float3(cR.r, cG.g, cB.b);
 
+    bool neutral = dot(glowColor, glowColor) < 0.01;
+
     // ---- blocchi: alcuni saltano, altri diventano rettangoli di colore pieno ----
     float2 blk = floor(sp / float2(56.0, 18.0));
     float hb = hash21(blk + float2(step12 * 1.37, seed));
@@ -106,7 +108,9 @@ float4 PSMain(VSOut i) : SV_Target
     if (hb < drop) { rgb = 0; a = 0; }
     else if (hb < drop + 0.06 * g && inWin)
     {
-        float3 fill = hash21(blk + step12) < 0.5 ? float3(0.0, 0.95, 1.0) : float3(1.0, 0.15, 0.75);
+        float3 colA = neutral ? float3(0.75, 0.75, 0.75) : saturate(glowColor * 1.15);
+        float3 colB = neutral ? float3(0.40, 0.40, 0.40) : glowColor * 0.55;
+        float3 fill = hash21(blk + step12) < 0.5 ? colA : colB;
         float fa = 0.85;
         rgb = lerp(rgb, fill * fa, 0.9);
         a = lerp(a, fa, 0.9);
@@ -118,17 +122,19 @@ float4 PSMain(VSOut i) : SV_Target
     float grain = (hash21(p + frac(time * 37.0) * 311.0) - 0.5) * 0.18 * g;
     rgb = max(rgb + grain * a, 0.0);
 
-    // ---- mentre si schiaccia, la riga diventa bianca e luminosa ----
+    // ---- mentre si schiaccia, la riga diventa luminosa nel colore della palette ----
     float glow = squash * squash;
-    rgb = lerp(rgb, a * float3(0.85, 0.95, 1.0), glow * 0.85);
+    float3 lineCol = neutral ? float3(0.85, 0.85, 0.85) : lerp(glowColor, float3(1.0, 1.0, 1.0), 0.45);
+    float3 haloCol = neutral ? float3(0.65, 0.65, 0.65) : glowColor;
+    rgb = lerp(rgb, a * lineCol, glow * 0.85);
     rgb *= 1.0 + glow * 1.5;
     // alone sopra e sotto la riga
     float halo = exp(-abs(rel.y) / (6.0 + 30.0 * (1.0 - squash))) * glow * sx
                * step(abs(rel.x), center.x * sx);
-    rgb += float3(0.55, 0.85, 1.0) * halo * 0.6 * (1.0 - a);
+    rgb += haloCol * halo * 0.6 * (1.0 - a);
     a = saturate(a + halo * 0.6 * (1.0 - a));
 
-    if (dot(glowColor, glowColor) < 0.01)
+    if (neutral)
     {
         float2 uvc = saturate(p - windowOrigin) / max(windowSize, 1.0);
         float4 bg = bgTex.SampleLevel(samp, saturate((p - windowOrigin) / windowSize), 0);
