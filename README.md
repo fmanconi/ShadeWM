@@ -68,6 +68,10 @@ cd linux/gnome
 ./install.sh
 ```
 
+## Linux (niri)
+
+All 4 shaders also run on [niri](https://github.com/niri-wm/niri) as open and close animations, with no extension or daemon. See [`linux/niri/`](linux/niri/README.md).
+
 ## License
 
 [MIT](LICENSE)
