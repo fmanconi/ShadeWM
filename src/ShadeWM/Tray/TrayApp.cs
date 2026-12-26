@@ -1,4 +1,4 @@
-﻿using System.Drawing.Drawing2D;
+using System.Drawing.Drawing2D;
 using ShadeWM.Config;
 using ShadeWM.Graphics;
 using ShadeWM.Windowing;
@@ -27,7 +27,7 @@ internal sealed class TrayApp : ApplicationContext
         _watcher = new WindowWatcher(_director);
         _predictive = new PredictiveHook(_settings, _director);
 
-        _iconImage = MakeIcon();
+        _iconImage = Branding.LoadIcon(SystemInformation.SmallIconSize.Width);
         _icon = new NotifyIcon
         {
             Icon = _iconImage,
@@ -35,7 +35,12 @@ internal sealed class TrayApp : ApplicationContext
             Visible = true,
             ContextMenuStrip = BuildMenu(),
         };
-        _icon.DoubleClick += (_, _) => Test(TransitionKind.Minimize);
+        _icon.DoubleClick += (_, _) => OpenStudio();
+        if (_settings.IsFirstRun && demo == null)
+        {
+            Welcome();
+            OpenStudio();
+        }
 
         // --demo close|open|minimize: prova da riga di comando, poi esce (serve a verificare l effetto senza toccare il menu)
         if (demo != null)
@@ -49,39 +54,48 @@ internal sealed class TrayApp : ApplicationContext
         }
     }
 
-    private ContextMenuStrip BuildMenu()
+    /// <summary>A tray app has no window: on the first run say where it is.</summary>
+    private void Welcome()
+    {
+        _settings.Save();
+        _icon.ShowBalloonTip(6000, "ShadeWM",
+            Loc.T("ShadeWM stays near the clock, sometimes under the ^ arrow.",
+                  "ShadeWM resta vicino all'orologio, a volte sotto la freccia ^."), ToolTipIcon.Info);
+    }
+
+    public ContextMenuStrip BuildMenu()
     {
         var menu = new ContextMenuStrip();
 
-        var studio = new ToolStripMenuItem("Personalizza (Studio)...") { Font = new Font(SystemFonts.MenuFont ?? Control.DefaultFont, FontStyle.Bold) };
+        var studio = new ToolStripMenuItem(Loc.T("Settings...", "Impostazioni...")) { Font = new Font(SystemFonts.MenuFont ?? Control.DefaultFont, FontStyle.Bold) };
         studio.Click += (_, _) => OpenStudio();
         menu.Items.Add(studio);
         menu.Items.Add(new ToolStripSeparator());
 
-        menu.Items.Add(Toggle("Chiusura", () => _settings.EnableClose, v => _settings.EnableClose = v));
-        menu.Items.Add(Toggle("Minimizzazione", () => _settings.EnableMinimize, v => _settings.EnableMinimize = v));
-        menu.Items.Add(Toggle("Apertura", () => _settings.EnableOpen, v => _settings.EnableOpen = v));
-        menu.Items.Add(Toggle("Scopri finestra al cambio focus", () => _settings.EnableSwitchReveal, v => _settings.EnableSwitchReveal = v));
+        menu.Items.Add(Toggle(Loc.T("Close", "Chiusura"), () => _settings.EnableClose, v => _settings.EnableClose = v));
+        menu.Items.Add(Toggle(Loc.T("Minimize", "Minimizzazione"), () => _settings.EnableMinimize, v => _settings.EnableMinimize = v));
+        menu.Items.Add(Toggle(Loc.T("Open", "Apertura"), () => _settings.EnableOpen, v => _settings.EnableOpen = v));
+        menu.Items.Add(Toggle(Loc.T("Reveal on window switch", "Scopri finestra al cambio focus"), () => _settings.EnableSwitchReveal, v => _settings.EnableSwitchReveal = v));
         menu.Items.Add(new ToolStripSeparator());
 
-        menu.Items.Add(Choice("Palette colori", ColorPalettes.All.Where(p => p.Id != "Custom").Select(p => (p.Label, p.Id)).ToArray(),
+        menu.Items.Add(Choice(Loc.T("Color palette", "Palette colori"), ColorPalettes.All.Where(p => p.Id != "Custom").Select(p => (p.Label, p.Id)).ToArray(),
             () => _settings.PaletteId, v => _settings.ApplyPalette(v)));
-        menu.Items.Add(Choice("Accessibilità", new (string, AccessibilityMode)[]
+        menu.Items.Add(Choice(Loc.T("Accessibility", "Accessibilità"), new (string, AccessibilityMode)[]
             {
-                ("Normale", AccessibilityMode.Normal),
-                ("Alto contrasto", AccessibilityMode.HighContrast),
-                ("Daltonismo (Okabe-Ito)", AccessibilityMode.ColorBlindSafe),
-                ("Movimento ridotto", AccessibilityMode.ReducedMotion),
+                (Loc.T("Normal", "Normale"), AccessibilityMode.Normal),
+                (Loc.T("High contrast", "Alto contrasto"), AccessibilityMode.HighContrast),
+                (Loc.T("Color blind safe (Okabe-Ito)", "Daltonismo (Okabe-Ito)"), AccessibilityMode.ColorBlindSafe),
+                (Loc.T("Reduced motion", "Movimento ridotto"), AccessibilityMode.ReducedMotion),
             },
             () => _settings.Accessibility, v => _settings.Accessibility = v));
         menu.Items.Add(new ToolStripSeparator());
 
-        menu.Items.Add(Choice("Tema transizioni", ColorPalettes.Effects.Select(e => (ColorPalettes.EffectLabel(e), e)).ToArray(),
+        menu.Items.Add(Choice(Loc.T("Transition theme", "Tema transizioni"), ColorPalettes.Effects.Select(e => (ColorPalettes.EffectLabel(e), e)).ToArray(),
             () => _settings.ActiveTheme(), v => _settings.ApplyTheme(v)));
         menu.Items.Add(new ToolStripSeparator());
 
-        var duration = new ToolStripMenuItem("Durata");
-        foreach (var (label, ms) in new[] { ("Veloce (450 ms)", 450), ("Normale (700 ms)", 700), ("Lenta (1100 ms)", 1100) })
+        var duration = new ToolStripMenuItem(Loc.T("Duration", "Durata"));
+        foreach (var (label, ms) in new[] { (Loc.T("Fast (450 ms)", "Veloce (450 ms)"), 450), (Loc.T("Normal (700 ms)", "Normale (700 ms)"), 700), (Loc.T("Slow (1100 ms)", "Lenta (1100 ms)"), 1100) })
         {
             var item = new ToolStripMenuItem(label) { Checked = _settings.DurationMs == ms };
             item.Click += (_, _) =>
@@ -94,26 +108,19 @@ internal sealed class TrayApp : ApplicationContext
         }
         menu.Items.Add(duration);
 
-        var testMin = new ToolStripMenuItem("Prova minimizzazione (Esagoni blu)");
-        testMin.Click += (_, _) => Test(TransitionKind.Minimize);
-        menu.Items.Add(testMin);
-        var testClose = new ToolStripMenuItem("Prova chiusura (Esagoni rossi)");
-        testClose.Click += (_, _) => Test(TransitionKind.Close);
-        // il menu ruba il primo piano: si prova dopo un attimo, quando è tornato alla finestra di prima
-        menu.Items.Add(testClose);
         menu.Items.Add(new ToolStripSeparator());
 
-        menu.Items.Add(Toggle("Sostituisci l'animazione di minimizzazione di Windows", () => _settings.ReplaceSystemAnimations, v =>
+        menu.Items.Add(Toggle(Loc.T("Replace Windows animation", "Sostituisci animazione Windows"), () => _settings.ReplaceSystemAnimations, v =>
         {
             _settings.ReplaceSystemAnimations = v;
             if (v) SystemIntegration.SuppressSystemMinimizeAnimation(); else SystemIntegration.RestoreSystemMinimizeAnimation();
         }));
 
-        var autostart = new ToolStripMenuItem("Avvia con Windows") { Checked = SystemIntegration.IsAutostart(), CheckOnClick = true };
+        var autostart = new ToolStripMenuItem(Loc.T("Start with Windows", "Avvia con Windows")) { Checked = SystemIntegration.IsAutostart(), CheckOnClick = true };
         autostart.CheckedChanged += (_, _) => SystemIntegration.SetAutostart(autostart.Checked);
         menu.Items.Add(autostart);
 
-        var folder = new ToolStripMenuItem("Apri cartella impostazioni e log");
+        var folder = new ToolStripMenuItem(Loc.T("Open settings and log folder", "Apri cartella impostazioni e log"));
         folder.Click += (_, _) =>
         {
             Directory.CreateDirectory(Settings.Directory);
@@ -121,8 +128,12 @@ internal sealed class TrayApp : ApplicationContext
         };
         menu.Items.Add(folder);
 
+        var about = new ToolStripMenuItem($"ShadeWM {Branding.Version} - GitHub");
+        about.Click += (_, _) => Branding.OpenUrl(Branding.ProductUrl);
+        menu.Items.Add(about);
+
         menu.Items.Add(new ToolStripSeparator());
-        var exit = new ToolStripMenuItem("Esci");
+        var exit = new ToolStripMenuItem(Loc.T("Exit", "Esci"));
         exit.Click += (_, _) => ExitThread();
         menu.Items.Add(exit);
         return menu;
@@ -158,7 +169,7 @@ internal sealed class TrayApp : ApplicationContext
         return item;
     }
 
-    private void OpenStudio()
+    public void OpenStudio()
     {
         if (_studioForm is { IsDisposed: false })
         {
@@ -178,45 +189,9 @@ internal sealed class TrayApp : ApplicationContext
         {
             t.Stop(); t.Dispose();
             if (!_director.PlayTest(kind))
-                _icon.ShowBalloonTip(2000, "ShadeWM", "Nessuna finestra adatta in primo piano.", ToolTipIcon.Info);
+                _icon.ShowBalloonTip(2000, "ShadeWM", Loc.T("No suitable window in the foreground.", "Nessuna finestra adatta in primo piano."), ToolTipIcon.Info);
         };
         t.Start();
-    }
-
-    /// <summary>Un esagono verde Orbita B con bordo lime: si disegna a codice, così non servono file di risorse.</summary>
-    private static Icon MakeIcon()
-    {
-        using var bmp = new Bitmap(32, 32);
-        using (var g = System.Drawing.Graphics.FromImage(bmp))
-        {
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            PointF[] Hex(float radius)
-            {
-                var pts = new PointF[6];
-                for (int i = 0; i < 6; i++)
-                {
-                    double a = Math.PI / 3 * i + Math.PI / 6;
-                    pts[i] = new PointF(16 + radius * (float)Math.Cos(a), 16 + radius * (float)Math.Sin(a));
-                }
-                return pts;
-            }
-            var outer = Hex(14.5f);
-            // Orbita B: riempimento verde profondo, alone menta, bordo nitido lime
-            using var bg = new SolidBrush(Color.FromArgb(255, 0x0E, 0x24, 0x21));
-            g.FillPolygon(bg, outer);
-            foreach (var (w, alpha) in new[] { (6f, 40), (4f, 80) })
-            {
-                using var halo = new Pen(Color.FromArgb(alpha, 0x8F, 0xD0, 0xB0), w) { LineJoin = LineJoin.Round };
-                g.DrawPolygon(halo, Hex(12f));
-            }
-            using var edge = new Pen(Color.FromArgb(255, 0xD3, 0xE0, 0x7A), 2f) { LineJoin = LineJoin.Round };
-            g.DrawPolygon(edge, Hex(12f));
-            using var core = new SolidBrush(Color.FromArgb(255, 0x8F, 0xD0, 0xB0));
-            g.FillPolygon(core, Hex(4.5f));
-        }
-        IntPtr h = bmp.GetHicon();
-        try { return (Icon)Icon.FromHandle(h).Clone(); }
-        finally { ShadeWM.Native.NativeMethods.DestroyIcon(h); }
     }
 
     protected override void Dispose(bool disposing)

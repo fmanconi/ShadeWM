@@ -1,6 +1,8 @@
-﻿# ShadeWM
+# ShadeWM
 
-Lightweight Windows 11 system-tray customization studio that adds GPU-accelerated window transitions using **Direct3D 11**, **DirectComposition**, and **HLSL** pixel shaders — with **zero DLL injection** and **zero DWM patching**.
+<img src="docs/logo.png" alt="ShadeWM logo" width="96">
+
+ShadeWM animates Windows 11 windows when you close, minimize or switch between them. It is a tray app that draws with Direct3D 11, DirectComposition and HLSL pixel shaders, without injecting DLLs or patching DWM.
 
 ![Hexagon window transition preview](docs/anteprima-hexagon.png)
 
@@ -17,21 +19,23 @@ Lightweight Windows 11 system-tray customization studio that adds GPU-accelerate
   - **Pixelate**: Mosaic block decomposition.
   - **Iris**: Soft radial wipe with frosted ring.
   - **Glitch**: CRT/signal tear, RGB split, and scanline collapse.
-- **ShadeWM Studio UI**: Dark-mode customization dialog (`Personalizza (Studio)...` in tray) with live preview buttons, scale & duration sliders, and per-event color pickers.
+- **Settings window**: dark-mode dialog (`Settings...` in the tray menu) with live preview buttons, scale & duration sliders, and per-event color pickers.
 - **Color Palettes**: `Standard`, `Orbita B`, `Monochrome`, `Cyberpunk`, `Warm Amber`, or `Custom`.
 - **Accessibility Modes**:
   - **Normal**
-  - **High Contrast** (crisp borders & high-contrast hues)
+  - **High Contrast** (stronger colors)
   - **ColorBlind-Safe** (Okabe-Ito palette: Bluish-Green / Sky Blue / Vermilion)
   - **Reduced Motion** (caps duration to `<= 220 ms`, disables directional waves)
 - **Focus Switch Reveal**: Uncovers previously occluded window areas with neutral colorless hexagons (`100% transparent → 0% transparent`).
-- **Zero idle GPU usage**: Direct3D 11 device & shaders are released after idle, and fullscreen games/apps are automatically excluded.
+- Fullscreen games and apps are excluded automatically.
 
-## Download & Run
+## Install
 
-Download `ShadeWM-win-x64.zip` from [Releases](../../releases), extract it anywhere, and run `ShadeWM.exe`.
+1. Download `ShadeWM-<version>-setup.exe` from [Releases](../../releases) and run it. It installs for the current user, without administrator rights.
+2. The installer is not code-signed, so Windows SmartScreen may warn you: choose **More info**, then **Run anyway**.
+3. ShadeWM lives near the clock. Double-click the hexagon icon to open the settings, or right-click it for the menu.
 
-Right-click the hexagon icon in the Windows system tray to open **Personalizza (Studio)...**, switch palettes or accessibility modes, or test transitions live.
+The interface is in English, or in Italian when Windows is set to Italian. Uninstalling from **Settings > Apps** restores the Windows minimize animation and removes the start-up entry. Your preferences stay in `%APPDATA%\ShadeWM`.
 
 ## Build from Source
 
@@ -42,7 +46,10 @@ Requires [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) on Windo
 dotnet run --project src\ShadeWM\ShadeWM.csproj -c Release
 
 # Publish standalone single-file executable
-dotnet publish src\ShadeWM\ShadeWM.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish
+dotnet publish src\ShadeWM\ShadeWM.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish
+
+# Build the installer (needs Inno Setup 6)
+powershell -ExecutionPolicy Bypass -File installer\build.ps1
 ```
 
 ### CLI Helpers
@@ -50,12 +57,13 @@ dotnet publish src\ShadeWM\ShadeWM.csproj -c Release -r win-x64 --self-contained
 | Command | Description |
 |---|---|
 | `ShadeWM.exe --selftest <dir>` | Renders offscreen test frames for all 4 shaders (`Hexagon`, `Pixelate`, `Iris`, `Glitch`) into `<dir>` |
-| `ShadeWM.exe --demo close\|open\|minimize` | Runs a one-shot live preview on the foreground window and exits |
+| `ShadeWM.exe --demo close\|open\|minimize` | Runs a one-shot live preview on the foreground window and exits (ShadeWM must not be running) |
 
 Settings and logs are stored in `%APPDATA%\ShadeWM\` (`settings.json`, `ShadeWM.log`).
 
 ## Known Limitations
 
+- The **Open** transition is off by default: without DLL injection a new window flashes for one frame before the effect starts.
 - System UI, tooltips, owner windows, borderless fullscreen apps, and D3D fullscreen games are intentionally skipped.
 - Elevated (Administrator) windows cannot be hidden for the Open transition due to Windows UIPI, though Minimize and Close still animate.
 

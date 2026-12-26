@@ -1,4 +1,4 @@
-﻿using System.Numerics;
+using System.Numerics;
 using System.Text.Json;
 
 namespace ShadeWM.Config;
@@ -6,6 +6,10 @@ namespace ShadeWM.Config;
 /// <summary>Impostazioni salvate in %APPDATA%\ShadeWM\settings.json.</summary>
 internal sealed class Settings
 {
+    /// <summary>True when no settings file exists yet.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool IsFirstRun => !File.Exists(FilePath);
+
     public bool EnableClose { get; set; } = true;
     public bool EnableMinimize { get; set; } = true;
     // Spento di default: senza DLL injection l'apertura fa sempre un lampo di 1 frame prima di EVENT_OBJECT_SHOW. Resta attivabile da menu/Studio.

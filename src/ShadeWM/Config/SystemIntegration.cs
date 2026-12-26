@@ -1,4 +1,4 @@
-﻿using ShadeWM.Native;
+using ShadeWM.Native;
 using Microsoft.Win32;
 
 namespace ShadeWM.Config;
@@ -22,6 +22,14 @@ internal static class SystemIntegration
         if (k == null) return;
         if (on) k.SetValue(RunValue, $"\"{Environment.ProcessPath}\"");
         else k.DeleteValue(RunValue, throwOnMissingValue: false);
+    }
+
+    /// <summary>Remove the autostart entry only if it points to this executable, not to another copy.</summary>
+    public static void RemoveOwnAutostart()
+    {
+        using var k = Registry.CurrentUser.OpenSubKey(RunKey);
+        var value = (k?.GetValue(RunValue) as string)?.Trim('"');
+        if (string.Equals(value, Environment.ProcessPath, StringComparison.OrdinalIgnoreCase)) SetAutostart(false);
     }
 
     // ---- animazione di minimizzazione di Windows ----

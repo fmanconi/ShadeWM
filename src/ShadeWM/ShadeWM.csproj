@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
@@ -11,7 +11,12 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AssemblyName>ShadeWM</AssemblyName>
     <RootNamespace>ShadeWM</RootNamespace>
-    <Version>0.1.0</Version>
+    <Version>1.0.0</Version>
+    <Product>ShadeWM</Product>
+    <Company>Federico Manconi</Company>
+    <Copyright>Copyright © 2026 Federico Manconi</Copyright>
+    <Description>GPU window transitions for Windows 11</Description>
+    <ApplicationIcon>Assets\ShadeWM.ico</ApplicationIcon>
     <InvariantGlobalization>true</InvariantGlobalization>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <TieredPGO>false</TieredPGO>
@@ -21,6 +26,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Graphics\Shaders\*.hlsl" />
+    <EmbeddedResource Include="Assets\ShadeWM.ico" LogicalName="ShadeWM.ico" />
   </ItemGroup>
 
   <ItemGroup>

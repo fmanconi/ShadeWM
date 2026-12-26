@@ -1,4 +1,4 @@
-﻿using ShadeWM.Config;
+using ShadeWM.Config;
 using ShadeWM.Graphics;
 
 namespace ShadeWM.Tray;
@@ -32,17 +32,24 @@ internal sealed class SettingsForm : Form
         _onTest = onTest;
         _onChanged = onChanged;
 
-        Text = "ShadeWM — Studio Personalizzazione";
+        Text = Loc.T("ShadeWM — Settings", "ShadeWM — Impostazioni");
         StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
-        ClientSize = new Size(560, 565);
+        Icon = Branding.LoadIcon(32);
         BackColor = Bg;
         ForeColor = TextMain;
         Font = new Font("Segoe UI", 9.5f);
 
+        SuspendLayout();
         BuildLayout();
+        // the layout is written in 96 DPI pixels: let WinForms scale it
+        AutoScaleDimensions = new SizeF(96f, 96f);
+        AutoScaleMode = AutoScaleMode.Dpi;
+        ResumeLayout(false);
         LoadFromSettings();
+        // the tray menu may have changed something while the window was in the background
+        Activated += (_, _) => LoadFromSettings();
     }
 
     private void BuildLayout()
@@ -51,17 +58,25 @@ internal sealed class SettingsForm : Form
 
         var title = new Label
         {
-            Text = "ShadeWM Studio",
+            Text = "ShadeWM",
             Font = new Font("Segoe UI Semibold", 14f),
             ForeColor = Accent,
-            Location = new Point(20, y),
+            Location = new Point(70, y),
             AutoSize = true,
         };
+        var logo = new PictureBox
+        {
+            Image = Branding.LoadIcon(64).ToBitmap(),
+            SizeMode = PictureBoxSizeMode.Zoom,
+            Location = new Point(20, y + 4),
+            Size = new Size(42, 42),
+        };
+        Controls.Add(logo);
         var sub = new Label
         {
-            Text = "Transizioni GPU, palette colori e modalità di accessibilità",
+            Text = Loc.T("GPU window transitions", "Transizioni GPU per le finestre"),
             ForeColor = TextMuted,
-            Location = new Point(22, y + 28),
+            Location = new Point(72, y + 28),
             AutoSize = true,
         };
         Controls.Add(title);
@@ -69,12 +84,12 @@ internal sealed class SettingsForm : Form
         y += 60;
 
         // ---- Card 1: Transizioni per evento ----
-        var cardTrans = MakeCard("Transizioni per evento", 20, y, 520, 200);
+        var cardTrans = MakeCard(Loc.T("Transitions by event", "Transizioni per evento"), 20, y, 520, 200);
         Controls.Add(cardTrans);
-        cardTrans.Controls.Add(MakeLabel("Tema globale:", 14, 38));
+        cardTrans.Controls.Add(MakeLabel(Loc.T("Theme:", "Tema:"), 14, 38));
         _cbTheme = MakeCombo(195, 34, 220);
         foreach (var e in ColorPalettes.Effects) _cbTheme.Items.Add(new Item(e, ColorPalettes.EffectLabel(e)));
-        _cbTheme.Items.Add(new Item("Mixed", "Misto (personalizzato)"));
+        _cbTheme.Items.Add(new Item("Mixed", Loc.T("Mixed (custom)", "Misto (personalizzato)")));
         _cbTheme.SelectedIndexChanged += (_, _) =>
         {
             if (_loading || _cbTheme.SelectedItem is not Item it || it.Id == "Mixed") return;
@@ -84,18 +99,17 @@ internal sealed class SettingsForm : Form
             _onChanged();
         };
         cardTrans.Controls.Add(_cbTheme);
-        (_chkOpen, _cbOpen)     = AddEventRow(cardTrans, 66,  "Apertura finestra",       () => _onTest(TransitionKind.Open));
-        (_chkMin, _cbMin)       = AddEventRow(cardTrans, 98,  "Minimizzazione",          () => _onTest(TransitionKind.Minimize));
-        (_chkClose, _cbClose)   = AddEventRow(cardTrans, 130, "Chiusura completa",       () => _onTest(TransitionKind.Close));
-        (_chkSwitch, _cbSwitch) = AddEventRow(cardTrans, 162, "Cambio finestra (sotto)", null);
+        (_chkOpen, _cbOpen)     = AddEventRow(cardTrans, 66,  Loc.T("Window open", "Apertura finestra"),       () => _onTest(TransitionKind.Open));
+        (_chkMin, _cbMin)       = AddEventRow(cardTrans, 98,  Loc.T("Minimize", "Minimizzazione"),          () => _onTest(TransitionKind.Minimize));
+        (_chkClose, _cbClose)   = AddEventRow(cardTrans, 130, Loc.T("Close", "Chiusura completa"),       () => _onTest(TransitionKind.Close));
+        (_chkSwitch, _cbSwitch) = AddEventRow(cardTrans, 162, Loc.T("Window switch", "Cambio finestra"), null);
         y += 212;
-        ClientSize = new Size(560, 597);
 
         // ---- Card 2: Palette & Accessibilità ----
-        var cardColor = MakeCard("Palette & Accessibilità", 20, y, 520, 142);
+        var cardColor = MakeCard(Loc.T("Palette & Accessibility", "Palette & Accessibilità"), 20, y, 520, 142);
         Controls.Add(cardColor);
 
-        cardColor.Controls.Add(MakeLabel("Palette colori:", 14, 38));
+        cardColor.Controls.Add(MakeLabel(Loc.T("Color palette:", "Palette colori:"), 14, 38));
         _cbPalette = MakeCombo(155, 34, 230);
         foreach (var p in ColorPalettes.All) _cbPalette.Items.Add(new Item(p.Id, p.Label));
         _cbPalette.SelectedIndexChanged += (_, _) =>
@@ -108,21 +122,21 @@ internal sealed class SettingsForm : Form
         };
         cardColor.Controls.Add(_cbPalette);
 
-        _colOpen  = MakeColorBtn(400, 34, "A", v => { _settings.OpenGlowColorHex = v; SetCustomPalette(); });
+        _colOpen  = MakeColorBtn(400, 34, Loc.T("O", "A"), v => { _settings.OpenGlowColorHex = v; SetCustomPalette(); });
         _colMin   = MakeColorBtn(436, 34, "M", v => { _settings.GlowColorHex = v; SetCustomPalette(); });
         _colClose = MakeColorBtn(472, 34, "C", v => { _settings.CloseGlowColorHex = v; SetCustomPalette(); });
         var tt = new ToolTip();
-        tt.SetToolTip(_colOpen, "Colore Apertura");
-        tt.SetToolTip(_colMin, "Colore Minimizzazione");
-        tt.SetToolTip(_colClose, "Colore Chiusura");
+        tt.SetToolTip(_colOpen, Loc.T("Open color", "Colore Apertura"));
+        tt.SetToolTip(_colMin, Loc.T("Minimize color", "Colore Minimizzazione"));
+        tt.SetToolTip(_colClose, Loc.T("Close color", "Colore Chiusura"));
         cardColor.Controls.AddRange(new Control[] { _colOpen, _colMin, _colClose });
 
-        cardColor.Controls.Add(MakeLabel("Accessibilità:", 14, 76));
+        cardColor.Controls.Add(MakeLabel(Loc.T("Accessibility:", "Accessibilità:"), 14, 76));
         _cbAccess = MakeCombo(155, 72, 348);
-        _cbAccess.Items.Add(new Item(nameof(AccessibilityMode.Normal), "Normale"));
-        _cbAccess.Items.Add(new Item(nameof(AccessibilityMode.HighContrast), "Alto contrasto (bordi nitidi, colori ad alto contrasto)"));
-        _cbAccess.Items.Add(new Item(nameof(AccessibilityMode.ColorBlindSafe), "Daltonismo (palette Okabe-Ito sicura)"));
-        _cbAccess.Items.Add(new Item(nameof(AccessibilityMode.ReducedMotion), "Movimento ridotto (durata <= 220 ms, niente onda)"));
+        _cbAccess.Items.Add(new Item(nameof(AccessibilityMode.Normal), Loc.T("Normal", "Normale")));
+        _cbAccess.Items.Add(new Item(nameof(AccessibilityMode.HighContrast), Loc.T("High contrast (stronger colors)", "Alto contrasto (colori più forti)")));
+        _cbAccess.Items.Add(new Item(nameof(AccessibilityMode.ColorBlindSafe), Loc.T("Color blind safe (Okabe-Ito palette)", "Daltonismo (palette Okabe-Ito sicura)")));
+        _cbAccess.Items.Add(new Item(nameof(AccessibilityMode.ReducedMotion), Loc.T("Reduced motion (max 220 ms, no wave)", "Movimento ridotto (max 220 ms, niente onda)")));
         _cbAccess.SelectedIndexChanged += (_, _) =>
         {
             if (_loading || _cbAccess.SelectedItem is not Item it) return;
@@ -137,7 +151,7 @@ internal sealed class SettingsForm : Form
 
         var accNote = new Label
         {
-            Text = "A / M / C: personalizza i singoli colori per Apertura, Minimizzazione e Chiusura.",
+            Text = Loc.T("O / M / C: pick the color for Open, Minimize and Close.", "A / M / C: scegli il colore di Apertura, Minimizzazione e Chiusura."),
             ForeColor = TextMuted,
             Font = new Font("Segoe UI", 8.25f),
             Location = new Point(14, 110),
@@ -147,10 +161,10 @@ internal sealed class SettingsForm : Form
         y += 154;
 
         // ---- Card 3: Geometria & Sistema ----
-        var cardGeo = MakeCard("Geometria & Sistema", 20, y, 520, 118);
+        var cardGeo = MakeCard(Loc.T("Size & System", "Dimensioni & Sistema"), 20, y, 520, 118);
         Controls.Add(cardGeo);
 
-        cardGeo.Controls.Add(MakeLabel("Scala celle:", 14, 34));
+        cardGeo.Controls.Add(MakeLabel(Loc.T("Cell size:", "Celle:"), 14, 34));
         _trkScale = new TrackBar { Minimum = 6, Maximum = 30, TickFrequency = 4, Location = new Point(110, 28), Size = new Size(140, 32), BackColor = Card };
         _lblScale = new Label { Location = new Point(252, 34), Size = new Size(34, 20), ForeColor = Accent };
         _trkScale.ValueChanged += (_, _) =>
@@ -162,33 +176,35 @@ internal sealed class SettingsForm : Form
         };
         cardGeo.Controls.AddRange(new Control[] { _trkScale, _lblScale });
 
-        cardGeo.Controls.Add(MakeLabel("Durata:", 295, 34));
+        cardGeo.Controls.Add(MakeLabel(Loc.T("Duration:", "Durata:"), 295, 34));
         _trkDuration = new TrackBar { Minimum = 200, Maximum = 1200, SmallChange = 50, LargeChange = 100, TickFrequency = 200, Location = new Point(350, 28), Size = new Size(115, 32), BackColor = Card };
         _lblDuration = new Label { Location = new Point(468, 34), Size = new Size(46, 20), ForeColor = Accent };
         _trkDuration.ValueChanged += (_, _) =>
         {
-            _lblDuration.Text = $"{_trkDuration.Value}ms";
+            _lblDuration.Text = $"{_trkDuration.Value} ms";
             if (_loading) return;
             _settings.DurationMs = _trkDuration.Value;
             _settings.Save();
+            _onChanged();
         };
         cardGeo.Controls.AddRange(new Control[] { _trkDuration, _lblDuration });
 
-        _chkWave = MakeCheck("Onda direzionale", 14, 78, v => { _settings.WaveMix = v ? 1.0f : 0f; _settings.Save(); });
-        _chkSuppressMin = MakeCheck("Disattiva animazione min. Windows", 160, 78, v =>
+        _chkWave = MakeCheck(Loc.T("Directional wave", "Onda direzionale"), 14, 78, v => { _settings.WaveMix = v ? 1.0f : 0f; _settings.Save(); });
+        _chkSuppressMin = MakeCheck(Loc.T("Replace Windows animation", "Sostituisci animazione Windows"), 136, 78, v =>
         {
             _settings.ReplaceSystemAnimations = v;
             if (v) SystemIntegration.SuppressSystemMinimizeAnimation(); else SystemIntegration.RestoreSystemMinimizeAnimation();
             _settings.Save();
+            _onChanged();
         });
-        _chkAutostart = MakeCheck("Avvia con Windows", 390, 78, v => SystemIntegration.SetAutostart(v));
+        _chkAutostart = MakeCheck(Loc.T("Start with Windows", "Avvia con Windows"), 362, 78, v => { SystemIntegration.SetAutostart(v); _onChanged(); });
         cardGeo.Controls.AddRange(new Control[] { _chkWave, _chkSuppressMin, _chkAutostart });
         y += 130;
 
         // ---- Footer buttons ----
         var btnReset = new Button
         {
-            Text = "Ripristina default",
+            Text = Loc.T("Restore defaults", "Ripristina predefiniti"),
             Location = new Point(20, y),
             Size = new Size(140, 32),
             FlatStyle = FlatStyle.Flat,
@@ -198,12 +214,12 @@ internal sealed class SettingsForm : Form
         btnReset.FlatAppearance.BorderColor = Border;
         btnReset.Click += (_, _) =>
         {
-            _settings.EnableOpen = true; _settings.EnableMinimize = true; _settings.EnableClose = true; _settings.EnableSwitchReveal = true;
+            _settings.EnableOpen = false; _settings.EnableMinimize = true; _settings.EnableClose = true; _settings.EnableSwitchReveal = true;
             _settings.OpenEffect = "Hexagon"; _settings.MinimizeEffect = "Hexagon"; _settings.CloseEffect = "Hexagon"; _settings.SwitchEffect = "Hexagon";
             _settings.ApplyPalette("Standard");
             _settings.Accessibility = AccessibilityMode.Normal;
-            _settings.HexScale = 16f;
-            _settings.DurationMs = 450;
+            _settings.HexScale = 14f;
+            _settings.DurationMs = 700;
             _settings.WaveMix = 1.0f;
             _settings.Save();
             LoadFromSettings();
@@ -212,7 +228,7 @@ internal sealed class SettingsForm : Form
 
         var btnClose = new Button
         {
-            Text = "Chiudi",
+            Text = Loc.T("Done", "Chiudi"),
             Location = new Point(430, y),
             Size = new Size(110, 32),
             FlatStyle = FlatStyle.Flat,
@@ -221,7 +237,19 @@ internal sealed class SettingsForm : Form
         };
         btnClose.FlatAppearance.BorderColor = Accent;
         btnClose.Click += (_, _) => Close();
-        Controls.AddRange(new Control[] { btnReset, btnClose });
+        var link = new LinkLabel
+        {
+            Text = $"v{Branding.Version} · GitHub",
+            LinkColor = TextMuted,
+            ActiveLinkColor = Accent,
+            LinkBehavior = LinkBehavior.HoverUnderline,
+            TextAlign = ContentAlignment.MiddleCenter,
+            Location = new Point(180, y),
+            Size = new Size(230, 32),
+        };
+        link.LinkClicked += (_, _) => Branding.OpenUrl(Branding.ProductUrl);
+        Controls.AddRange(new Control[] { btnReset, link, btnClose });
+        ClientSize = new Size(560, y + 48);
     }
 
     private (CheckBox, ComboBox) AddEventRow(Panel parent, int y, string label, Action? onTest)
@@ -239,7 +267,7 @@ internal sealed class SettingsForm : Form
         {
             var btn = new Button
             {
-                Text = "Prova",
+                Text = Loc.T("Preview", "Anteprima"),
                 Location = new Point(428, y - 1),
                 Size = new Size(76, 25),
                 FlatStyle = FlatStyle.Flat,
@@ -254,6 +282,10 @@ internal sealed class SettingsForm : Form
                 var t = new System.Windows.Forms.Timer { Interval = 320 };
                 t.Tick += (_, _) => { t.Stop(); t.Dispose(); onTest(); };
                 t.Start();
+                // bring the window back once the effect is over
+                var back = new System.Windows.Forms.Timer { Interval = 800 + _settings.EffectiveDurationMs() };
+                back.Tick += (_, _) => { back.Stop(); back.Dispose(); if (!IsDisposed) WindowState = FormWindowState.Normal; };
+                back.Start();
             };
             parent.Controls.Add(btn);
         }
@@ -305,7 +337,7 @@ internal sealed class SettingsForm : Form
         _trkScale.Value = Math.Clamp((int)Math.Round(_settings.HexScale), 6, 30);
         _lblScale.Text = _trkScale.Value.ToString();
         _trkDuration.Value = Math.Clamp(_settings.DurationMs, 200, 1200);
-        _lblDuration.Text = $"{_trkDuration.Value}ms";
+        _lblDuration.Text = $"{_trkDuration.Value} ms";
 
         _chkWave.Checked = _settings.WaveMix > 0f;
         _chkSuppressMin.Checked = _settings.ReplaceSystemAnimations;
@@ -338,6 +370,7 @@ internal sealed class SettingsForm : Form
         p.Controls.Add(new Label
         {
             Text = title,
+            UseMnemonic = false,
             Font = new Font("Segoe UI Semibold", 9.5f),
             ForeColor = Accent,
             Location = new Point(12, 8),
